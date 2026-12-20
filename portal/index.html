@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geelong Smart Admin — Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slate: {
+              850: '#172033',
+              950: '#0b1120',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Confirmation Modal (Replaces alert/confirm) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition shadow-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Task Modal -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full p-6 my-8 fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="taskModalTitle" class="text-lg font-bold text-slate-900">New Task</h3>
+        <button id="closeTaskModalBtn" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="taskForm" class="mt-4 space-y-4">
+        <input type="hidden" id="taskIdInput" />
+        <div>
+          <label for="taskTitleInput" class="block text-xs font-semibold text-slate-700 mb-1">Task Title *</label>
+          <input id="taskTitleInput" type="text" required placeholder="e.g., Weekly Inbox Triage & Enquiry Replies" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="taskDescInput" class="block text-xs font-semibold text-slate-700 mb-1">Description / Notes</label>
+          <textarea id="taskDescInput" rows="3" placeholder="Brief summary only — store sensitive documents in Google Drive." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="taskDateInput" class="block text-xs font-semibold text-slate-700 mb-1">Due / Start Date *</label>
+            <input id="taskDateInput" type="date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="taskTimeSlotInput" class="block text-xs font-semibold text-slate-700 mb-1">Time Slot</label>
+            <input id="taskTimeSlotInput" type="text" placeholder="e.g., 9:00 AM – 10:00 AM" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="taskCadenceInput" class="block text-xs font-semibold text-slate-700 mb-1">Cadence</label>
+            <select id="taskCadenceInput" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="One-Off">One-Off</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Fortnightly">Fortnightly</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+          </div>
+          <div>
+            <label for="taskStatusInput" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+            <select id="taskStatusInput" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+              <option value="Yet to be Done">Yet to be Done</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+              <option value="No Longer Relevant">No Longer Relevant</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="taskDriveInput" class="block text-xs font-semibold text-slate-700 mb-1">Optional Google Drive Link</label>
+          <input id="taskDriveInput" type="url" placeholder="https://drive.google.com/drive/folders/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Keep sensitive client files, invoices, and passwords inside your shared Google Drive folder.</p>
+        </div>
+        <div id="taskAuditPreview" class="hidden bg-slate-50 rounded-xl p-3 border border-slate-200">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Action Log</p>
+          <ul id="taskAuditList" class="text-xs text-slate-600 space-y-1 max-h-28 overflow-y-auto"></ul>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button id="cancelTaskModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Workspace Modal (Admin Only) -->
+  <div id="workspaceModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900">New Client Workspace</h3>
+        <button id="closeWorkspaceModalBtn" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="workspaceForm" class="mt-4 space-y-4">
+        <div>
+          <label for="wsNameInput" class="block text-xs font-semibold text-slate-700 mb-1">Client / Business Name *</label>
+          <input id="wsNameInput" type="text" required placeholder="e.g., Surf Coast Plumbing" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="wsEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Client Email (for workspace access)</label>
+          <input id="wsEmailInput" type="email" placeholder="client@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="wsDriveInput" class="block text-xs font-semibold text-slate-700 mb-1">Shared Google Drive Folder URL</label>
+          <input id="wsDriveInput" type="url" placeholder="https://drive.google.com/drive/folders/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button id="cancelWorkspaceModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">Create Workspace</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden fade-in">
+      <div class="bg-slate-900 px-6 py-6 text-white">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-extrabold tracking-tight">Geelong Smart Admin</h1>
+            <p class="text-xs text-indigo-300 font-medium">Client Portal &bull; Partner of Geelong Design Studio</p>
+          </div>
+        </div>
+      </div>
+      <div class="p-6 space-y-5">
+        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-900">
+          <strong>Scheduled Focus Blocks:</strong> Mon–Fri, 8:30 AM – 5:30 PM. No live reception or 24/7 inbox monitoring.
+        </div>
+
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label for="loginEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <input id="loginEmail" type="email" required placeholder="you@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <p id="authError" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+          <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+            Sign In to Portal
+          </button>
+        </form>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="shrink mx-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">Or quick preview</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button id="guestDemoBtn" type="button" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition border border-slate-200">
+          Enter as Admin Preview (Damien)
+        </button>
+
+        <p class="text-[11px] text-slate-500 text-center">
+          No sensitive documents are stored here—only tasks, schedules, statuses, messages, and optional Google Drive links.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN PORTAL APP -->
+  <div id="portalApp" class="hidden min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight leading-tight">Geelong Smart Admin — Portal</h1>
+            <p class="text-[11px] text-indigo-300 font-medium">Partner branch of Geelong Design Studio</p>
+          </div>
+        </div>
+
+        <!-- Workspace Switcher & User Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="adminWorkspaceControls" class="flex items-center gap-2">
+            <select id="workspaceSelect" class="bg-slate-800 text-slate-100 text-xs sm:text-sm rounded-xl border border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[200px] truncate">
+              <option value="">Loading workspaces...</option>
+            </select>
+            <button id="newWorkspaceBtn" type="button" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1">
+              <span>+ Client</span>
+            </button>
+          </div>
+
+          <a id="headerDriveBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-200 border border-slate-700 text-xs font-medium rounded-xl transition items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+            </svg>
+            Shared Drive
+          </a>
+
+          <button id="signOutBtn" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium rounded-xl transition">
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800/80 flex items-center gap-1 overflow-x-auto">
+        <button data-tab="todos" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition">To-Do List</button>
+        <button data-tab="calendar" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition">Calendar &amp; Timeline</button>
+        <button data-tab="messages" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition">Message Board</button>
+        <button data-tab="settings" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition">Workspace Settings</button>
+      </div>
+    </header>
+
+    <!-- Operating Boundary Banner -->
+    <div class="bg-indigo-50 border-b border-indigo-100">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs text-indigo-900">
+        <span><strong>Operating Boundary:</strong> Monday–Friday, 8:30 AM – 5:30 PM focus blocks (no live reception or 24/7 inbox monitoring).</span>
+        <span id="activeWorkspaceLabel" class="font-semibold text-indigo-700">Active: —</span>
+      </div>
+    </div>
+
+    <!-- Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- Loading State -->
+      <div id="loadingOverlay" class="hidden py-16 text-center">
+        <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+        <p class="text-sm text-slate-500 mt-3 font-medium">Loading workspace data...</p>
+      </div>
+
+      <!-- TAB 1: TO-DO LIST -->
+      <section id="tab-todos" class="tab-panel space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">To-Do List</h2>
+            <p class="text-xs text-slate-500">Manage one-off and recurring admin tasks with full status and action history.</p>
+          </div>
+          <button id="openNewTaskBtn" type="button" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add Task
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center gap-3">
+          <!-- Active vs Binned toggle -->
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 self-start">
+            <button id="filterActiveBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">Active (<span id="activeCount">0</span>)</button>
+            <button id="filterBinBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Bin (<span id="binCount">0</span>)</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+            <select id="filterStatus" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">All Statuses</option>
+              <option value="Yet to be Done">Yet to be Done</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+              <option value="No Longer Relevant">No Longer Relevant</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <select id="filterCadence" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">All Cadences</option>
+              <option value="One-Off">One-Off</option>
+              <option value="Daily">Daily</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Fortnightly">Fortnightly</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+            <input id="filterSearch" type="text" placeholder="Search tasks..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Task Cards Container -->
+        <div id="tasksListContainer" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 2: CALENDAR & TIMELINE -->
+      <section id="tab-calendar" class="tab-panel hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">Calendar &amp; Project Timeline</h2>
+            <p class="text-xs text-slate-500">Monthly schedule projecting both one-off and recurring (Daily, Weekly, Fortnightly, Monthly) tasks.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="prevMonthBtn" type="button" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+            </button>
+            <span id="calendarMonthLabel" class="text-sm font-bold text-slate-900 min-w-[140px] text-center">December 2026</span>
+            <button id="nextMonthBtn" type="button" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Monthly Calendar Grid -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 uppercase mb-2">
+              <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <!-- Upcoming Agenda / Timeline -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col">
+            <h3 class="text-sm font-bold text-slate-900 pb-3 border-b border-slate-100">Upcoming Agenda (This Month)</h3>
+            <div id="agendaList" class="mt-3 space-y-2.5 max-h-[460px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MESSAGE BOARD -->
+      <section id="tab-messages" class="tab-panel hidden space-y-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Shared Message Board</h2>
+          <p class="text-xs text-slate-500">Asynchronous updates scoped strictly to this client workspace. Replies are actioned during Mon–Fri 8:30 AM – 5:30 PM focus blocks.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <form id="messageForm" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label for="msgBodyInput" class="block text-xs font-semibold text-slate-700 mb-1">Post an Update or Question</label>
+                <textarea id="msgBodyInput" rows="2" required placeholder="Type your message here..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              </div>
+              <div>
+                <label for="msgTaskTag" class="block text-xs font-semibold text-slate-700 mb-1">Tag a Task (Optional)</label>
+                <select id="msgTaskTag" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">General Update</option>
+                </select>
+                <button type="submit" class="mt-2 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+                  Post Message
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div class="pt-4 border-t border-slate-100">
+            <div id="messagesList" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: WORKSPACE SETTINGS -->
+      <section id="tab-settings" class="tab-panel hidden space-y-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Workspace Settings &amp; Shared Links</h2>
+          <p class="text-xs text-slate-500">Manage external Google Drive links and client workspace metadata without storing sensitive documents inside the portal.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 max-w-2xl">
+          <form id="settingsForm" class="space-y-4">
+            <div>
+              <label for="setWsName" class="block text-xs font-semibold text-slate-700 mb-1">Workspace / Business Name</label>
+              <input id="setWsName" type="text" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="setWsEmail" class="block text-xs font-semibold text-slate-700 mb-1">Client Email Address</label>
+              <input id="setWsEmail" type="email" placeholder="client@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <p class="text-[11px] text-slate-500 mt-1">Used to match logged-in clients to their isolated workspace.</p>
+            </div>
+            <div>
+              <label for="setWsDrive" class="block text-xs font-semibold text-slate-700 mb-1">Primary Shared Google Drive Folder URL</label>
+              <input id="setWsDrive" type="url" placeholder="https://drive.google.com/drive/folders/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="pt-3 flex items-center gap-3">
+              <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Save Settings</button>
+              <a id="settingsDriveTestLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold text-indigo-600 hover:underline">Open Folder &rarr;</a>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-slate-200 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+        <div class="font-semibold text-slate-800">
+          Geelong Smart Admin <span class="text-slate-400 font-normal">|</span>
+          <a href="tel:0437179359" class="hover:text-indigo-700">0437 179 359</a> <span class="text-slate-400 font-normal">|</span>
+          <a href="mailto:info.biz.developer@gmail.com" class="hover:text-indigo-700">info.biz.developer@gmail.com</a> <span class="text-slate-400 font-normal">|</span>
+          <a href="https://geelongsmartadmin.com" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">geelongsmartadmin.com</a>
+        </div>
+        <div class="text-[11px] text-slate-500">
+          Mon–Fri, 8:30 AM – 5:30 PM focus blocks (no live reception or 24/7 inbox monitoring).
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Firebase App & Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signInWithCustomToken,
+      signInAnonymously,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Environment-provided globals
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'gsa-portal-default';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : { apiKey: '', authDomain: '', projectId: '' };
+
+    let app, auth, db;
+    try {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } catch (e) {
+      console.error('Firebase init error:', e);
+    }
+
+    // State
+    let currentUser = null;
+    let isAdmin = true; // Damien preview & admin email treated as admin
+    let workspaces = [];
+    let allTasks = [];
+    let allMessages = [];
+    let activeWorkspaceId = '';
+    let showBinned = false;
+    let calendarDate = new Date();
+    let confirmCallback = null;
+
+    let unsubWorkspaces = null;
+    let unsubTasks = null;
+    let unsubMessages = null;
+
+    // Collection refs (strict RULE 1 paths)
+    const wsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces');
+    const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks');
+    const msgsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_messages');
+
+    // UI Helpers
+    function toast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const color = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-indigo-600';
+      el.className = `${color} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium fade-in`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3000);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function statusBadgeClass(status) {
+      switch (status) {
+        case 'Completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case 'In Progress': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case 'No Longer Relevant': return 'bg-slate-100 text-slate-600 border-slate-300';
+        case 'Cancelled': return 'bg-rose-50 text-rose-700 border-rose-200';
+        default: return 'bg-amber-50 text-amber-800 border-amber-200';
+      }
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // Enter Portal & Start Firestore Listeners
+    async function enterPortal(user) {
+      currentUser = user;
+      if (!currentUser) return;
+
+      const adminEmails = ['info.biz.developer@gmail.com', 'damien@geelongsmartadmin.com'];
+      isAdmin = !user.email || adminEmails.includes(user.email.toLowerCase());
+
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('portalApp').classList.remove('hidden');
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+
+      document.getElementById('adminWorkspaceControls').classList.toggle('hidden', !isAdmin);
+
+      subscribeToData();
+    }
+
+    function cleanupListeners() {
+      if (unsubWorkspaces) unsubWorkspaces();
+      if (unsubTasks) unsubTasks();
+      if (unsubMessages) unsubMessages();
+    }
+
+    function subscribeToData() {
+      if (!currentUser) return;
+      cleanupListeners();
+
+      // 1. Workspaces
+      unsubWorkspaces = onSnapshot(wsCol(), (snap) => {
+        workspaces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!isAdmin && currentUser.email) {
+          workspaces = workspaces.filter(w => (w.clientEmail || '').toLowerCase() === currentUser.email.toLowerCase());
+        }
+        workspaces.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+        if (workspaces.length === 0 && isAdmin) {
+          // Seed a default starter workspace once
+          addDoc(wsCol(), {
+            name: 'Demo Client — Surf Coast Trades',
+            clientEmail: 'demo@surfcoasttrades.com.au',
+            driveUrl: '',
+            createdAt: new Date().toISOString()
+          }).catch(err => console.error('Seed workspace error:', err));
+          return;
+        }
+
+        if (!activeWorkspaceId || !workspaces.some(w => w.id === activeWorkspaceId)) {
+          activeWorkspaceId = workspaces[0]?.id || '';
+        }
+
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        renderWorkspaceUI();
+        renderAllTabs();
+      }, (err) => {
+        console.error('Workspaces snapshot error:', err);
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        toast('Could not load workspaces.', 'error');
+      });
+
+      // 2. Tasks
+      unsubTasks = onSnapshot(tasksCol(), (snap) => {
+        allTasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAllTabs();
+      }, (err) => {
+        console.error('Tasks snapshot error:', err);
+        toast('Could not load tasks.', 'error');
+      });
+
+      // 3. Messages
+      unsubMessages = onSnapshot(msgsCol(), (snap) => {
+        allMessages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderMessages();
+      }, (err) => {
+        console.error('Messages snapshot error:', err);
+        toast('Could not load messages.', 'error');
+      });
+    }
+
+    function getActiveWorkspace() {
+      return workspaces.find(w => w.id === activeWorkspaceId) || null;
+    }
+
+    function getWorkspaceTasks() {
+      return allTasks.filter(t => t.workspaceId === activeWorkspaceId);
+    }
+
+    function getWorkspaceMessages() {
+      return allMessages
+        .filter(m => m.workspaceId === activeWorkspaceId)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    }
+
+    function renderWorkspaceUI() {
+      const sel = document.getElementById('workspaceSelect');
+      sel.innerHTML = '';
+      workspaces.forEach(w => {
+        const opt = document.createElement('option');
+        opt.value = w.id;
+        opt.textContent = w.name || 'Unnamed Workspace';
+        if (w.id === activeWorkspaceId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      const ws = getActiveWorkspace();
+      document.getElementById('activeWorkspaceLabel').textContent = ws ? `Active: ${ws.name}` : 'Active: None';
+
+      const hdrDrive = document.getElementById('headerDriveBtn');
+      if (ws && ws.driveUrl) {
+        hdrDrive.href = ws.driveUrl;
+        hdrDrive.classList.remove('hidden');
+        hdrDrive.classList.add('inline-flex');
+      } else {
+        hdrDrive.classList.add('hidden');
+        hdrDrive.classList.remove('inline-flex');
+      }
+
+      // Settings form
+      document.getElementById('setWsName').value = ws?.name || '';
+      document.getElementById('setWsEmail').value = ws?.clientEmail || '';
+      document.getElementById('setWsDrive').value = ws?.driveUrl || '';
+      const testLink = document.getElementById('settingsDriveTestLink');
+      if (ws?.driveUrl) {
+        testLink.href = ws.driveUrl;
+        testLink.classList.remove('hidden');
+      } else {
+        testLink.classList.add('hidden');
+      }
+    }
+
+    function renderAllTabs() {
+      renderTasks();
+      renderCalendar();
+      renderMessages();
+      populateMessageTaskTags();
+    }
+
+    // TAB 1: Render Tasks
+    function renderTasks() {
+      const wsTasks = getWorkspaceTasks();
+      const activeTasks = wsTasks.filter(t => !t.isBinned);
+      const binnedTasks = wsTasks.filter(t => !!t.isBinned);
+
+      document.getElementById('activeCount').textContent = activeTasks.length;
+      document.getElementById('binCount').textContent = binnedTasks.length;
+
+      const statusFilter = document.getElementById('filterStatus').value;
+      const cadenceFilter = document.getElementById('filterCadence').value;
+      const search = document.getElementById('filterSearch').value.trim().toLowerCase();
+
+      let list = showBinned ? binnedTasks : activeTasks;
+      if (statusFilter !== 'ALL') list = list.filter(t => t.status === statusFilter);
+      if (cadenceFilter !== 'ALL') list = list.filter(t => t.cadence === cadenceFilter);
+      if (search) {
+        list = list.filter(t =>
+          (t.title || '').toLowerCase().includes(search) ||
+          (t.description || '').toLowerCase().includes(search)
+        );
+      }
+
+      list.sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'));
+
+      const container = document.getElementById('tasksListContainer');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+            <p class="text-sm font-semibold text-slate-700">${showBinned ? 'The Bin is empty.' : 'No tasks match your current view.'}</p>
+            <p class="text-xs text-slate-500 mt-1">${showBinned ? 'Soft-deleted tasks appear here so you can restore or permanently remove them.' : 'Click "Add Task" to create a one-off or recurring task.'}</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      list.forEach(t => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 hover:border-indigo-200 transition';
+        const lastLog = Array.isArray(t.auditLog) && t.auditLog.length > 0 ? t.auditLog[t.auditLog.length - 1] : '';
+
+        card.innerHTML = `
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-1 flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(t.title)}</span>
+                <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(t.status)}">${escapeHtml(t.status || 'Yet to be Done')}</span>
+                <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">${escapeHtml(t.cadence || 'One-Off')}</span>
+              </div>
+              ${t.description ? `<p class="text-xs sm:text-sm text-slate-600">${escapeHtml(t.description)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
+                <span>Due: <strong class="text-slate-700">${escapeHtml(t.dueDate || 'Unscheduled')}</strong></span>
+                ${t.timeSlot ? `<span>Slot: <strong class="text-slate-700">${escapeHtml(t.timeSlot)}</strong></span>` : ''}
+                ${lastLog ? `<span class="text-slate-400 italic truncate max-w-xs">${escapeHtml(lastLog)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${t.driveUrl ? `<a href="${escapeHtml(t.driveUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold hover:bg-indigo-100 transition">Drive Link</a>` : ''}
+              ${!showBinned ? `
+                <select data-id="${t.id}" class="quick-status-sel rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Yet to be Done" ${t.status === 'Yet to be Done' ? 'selected' : ''}>Yet to be Done</option>
+                  <option value="In Progress" ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                  <option value="Completed" ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                  <option value="No Longer Relevant" ${t.status === 'No Longer Relevant' ? 'selected' : ''}>No Longer Relevant</option>
+                  <option value="Cancelled" ${t.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                </select>
+                <button data-id="${t.id}" class="edit-task-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Edit</button>
+                <button data-id="${t.id}" class="bin-task-btn px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">Bin</button>
+              ` : `
+                <button data-id="${t.id}" class="restore-task-btn px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">Restore</button>
+                <button data-id="${t.id}" class="perm-del-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Delete Forever</button>
+              `}
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      // Bind card actions
+      container.querySelectorAll('.quick-status-sel').forEach(sel => {
+        sel.addEventListener('change', async (e) => {
+          const id = e.target.dataset.id;
+          const newStatus = e.target.value;
+          const task = allTasks.find(x => x.id === id);
+          if (!task || !currentUser) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Status -> ${newStatus}`];
+          try {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { status: newStatus, auditLog: log });
+            toast(`Status updated to ${newStatus}`);
+          } catch (err) {
+            console.error(err);
+            toast('Failed to update status.', 'error');
+          }
+        });
+      });
+
+      container.querySelectorAll('.edit-task-btn').forEach(btn => {
+        btn.addEventListener('click', () => openTaskModal(allTasks.find(x => x.id === btn.dataset.id)));
+      });
+
+      container.querySelectorAll('.bin-task-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const task = allTasks.find(x => x.id === id);
+          if (!task || !currentUser) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Moved to Bin`];
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: true, auditLog: log });
+          toast('Task moved to Bin.', 'info');
+        });
+      });
+
+      container.querySelectorAll('.restore-task-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const task = allTasks.find(x => x.id === id);
+          if (!task || !currentUser) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Restored from Bin`];
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: false, auditLog: log });
+          toast('Task restored!');
+        });
+      });
+
+      container.querySelectorAll('.perm-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          openConfirm('Delete Task Permanently?', 'This cannot be undone and will remove the task and its action log forever.', async () => {
+            try {
+              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id));
+              toast('Task permanently deleted.', 'info');
+            } catch (err) {
+              console.error(err);
+              toast('Could not delete task.', 'error');
+            }
+          });
+        });
+      });
+    }
+
+    // TAB 2: Render Calendar & Recurring Projection
+    function projectTasksForMonth(year, month) {
+      const events = [];
+      const activeTasks = getWorkspaceTasks().filter(t => !t.isBinned && t.dueDate);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      activeTasks.forEach(t => {
+        const start = new Date(t.dueDate + 'T00:00:00');
+        if (isNaN(start)) return;
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const cur = new Date(year, month, d);
+          if (cur < start) continue;
+
+          const diffDays = Math.round((cur - start) / (1000 * 60 * 60 * 24));
+          let match = false;
+          if (t.cadence === 'One-Off') match = diffDays === 0;
+          else if (t.cadence === 'Daily') match = true;
+          else if (t.cadence === 'Weekly') match = diffDays % 7 === 0;
+          else if (t.cadence === 'Fortnightly') match = diffDays % 14 === 0;
+          else if (t.cadence === 'Monthly') match = cur.getDate() === start.getDate();
+
+          if (match) {
+            events.push({ day: d, date: cur, task: t });
+          }
+        }
+      });
+
+      events.sort((a, b) => a.day - b.day);
+      return events;
+    }
+
+    function renderCalendar() {
+      const year = calendarDate.getFullYear();
+      const month = calendarDate.getMonth();
+      document.getElementById('calendarMonthLabel').textContent = calendarDate.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const events = projectTasksForMonth(year, month);
+
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'min-h-[76px] rounded-xl bg-slate-50/50';
+        grid.appendChild(empty);
+      }
+
+      const today = new Date();
+      for (let d = 1; d <= daysInMonth; d++) {
+        const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+        const dayEvents = events.filter(e => e.day === d);
+
+        const cell = document.createElement('div');
+        cell.className = `min-h-[76px] rounded-xl border p-1.5 flex flex-col gap-1 ${isToday ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-100 bg-white'}`;
+        cell.innerHTML = `<span class="text-[11px] font-bold ${isToday ? 'text-indigo-700' : 'text-slate-600'}">${d}</span>`;
+
+        dayEvents.slice(0, 3).forEach(ev => {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = `w-full text-left text-[10px] font-medium px-1.5 py-0.5 rounded truncate border ${statusBadgeClass(ev.task.status)}`;
+          pill.textContent = ev.task.title;
+          pill.title = `${ev.task.title}${ev.task.timeSlot ? ' (' + ev.task.timeSlot + ')' : ''}`;
+          pill.addEventListener('click', () => openTaskModal(ev.task));
+          cell.appendChild(pill);
+        });
+        if (dayEvents.length > 3) {
+          const more = document.createElement('span');
+          more.className = 'text-[9px] font-semibold text-slate-400 px-1';
+          more.textContent = `+${dayEvents.length - 3} more`;
+          cell.appendChild(more);
+        }
+        grid.appendChild(cell);
+      }
+
+      // Agenda List
+      const agenda = document.getElementById('agendaList');
+      if (events.length === 0) {
+        agenda.innerHTML = '<p class="text-xs text-slate-500 italic py-4 text-center">No scheduled tasks this month.</p>';
+        return;
+      }
+      agenda.innerHTML = '';
+      events.slice(0, 30).forEach(ev => {
+        const item = document.createElement('div');
+        item.className = 'p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50';
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(ev.task.title)}</span>
+            <span class="text-[10px] font-semibold text-indigo-700 shrink-0">${ev.day} ${calendarDate.toLocaleDateString('en-AU', { month: 'short' })}</span>
+          </div>
+          <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-500">
+            <span class="px-1.5 py-0.5 rounded border ${statusBadgeClass(ev.task.status)}">${escapeHtml(ev.task.status)}</span>
+            <span>${escapeHtml(ev.task.cadence)}</span>
+            ${ev.task.timeSlot ? `<span>&bull; ${escapeHtml(ev.task.timeSlot)}</span>` : ''}
+          </div>
+        `;
+        item.addEventListener('click', () => openTaskModal(ev.task));
+        agenda.appendChild(item);
+      });
+    }
+
+    // TAB 3: Message Board
+    function populateMessageTaskTags() {
+      const sel = document.getElementById('msgTaskTag');
+      const current = sel.value;
+      sel.innerHTML = '<option value="">General Update</option>';
+      getWorkspaceTasks().filter(t => !t.isBinned).forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.title;
+        if (opt.value === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function renderMessages() {
+      const list = getWorkspaceMessages();
+      const container = document.getElementById('messagesList');
+      if (list.length === 0) {
+        container.innerHTML = '<p class="text-xs text-slate-500 text-center py-6 italic">No messages yet. Post an update above to start the conversation.</p>';
+        return;
+      }
+      container.innerHTML = list.map(m => {
+        const taggedTask = m.taskId ? allTasks.find(t => t.id === m.taskId) : null;
+        return `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(m.author || 'Team')}</span>
+                ${taggedTask ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Task: ${escapeHtml(taggedTask.title)}</span>` : ''}
+              </div>
+              <span class="text-[11px] text-slate-400">${m.createdAt ? new Date(m.createdAt).toLocaleString('en-AU') : ''}</span>
+            </div>
+            <p class="text-sm text-slate-700 whitespace-pre-line">${escapeHtml(m.body)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Task Modal Controls
+    function openTaskModal(task = null) {
+      document.getElementById('taskModalTitle').textContent = task ? 'Edit Task' : 'New Task';
+      document.getElementById('taskIdInput').value = task?.id || '';
+      document.getElementById('taskTitleInput').value = task?.title || '';
+      document.getElementById('taskDescInput').value = task?.description || '';
+      document.getElementById('taskDateInput').value = task?.dueDate || todayISO();
+      document.getElementById('taskTimeSlotInput').value = task?.timeSlot || '';
+      document.getElementById('taskCadenceInput').value = task?.cadence || 'One-Off';
+      document.getElementById('taskStatusInput').value = task?.status || 'Yet to be Done';
+      document.getElementById('taskDriveInput').value = task?.driveUrl || '';
+
+      const auditBox = document.getElementById('taskAuditPreview');
+      const auditList = document.getElementById('taskAuditList');
+      if (task && Array.isArray(task.auditLog) && task.auditLog.length > 0) {
+        auditBox.classList.remove('hidden');
+        auditList.innerHTML = task.auditLog.slice().reverse().map(l => `<li>&bull; ${escapeHtml(l)}</li>`).join('');
+      } else {
+        auditBox.classList.add('hidden');
+      }
+
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    // Event Listeners
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value;
+      const errBox = document.getElementById('authError');
+      errBox.classList.add('hidden');
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+        enterPortal(cred.user);
+      } catch (err) {
+        errBox.textContent = err.message || 'Sign in failed. Please check your credentials.';
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('guestDemoBtn').addEventListener('click', async () => {
+      try {
+        const cred = typeof __initial_auth_token !== 'undefined' && __initial_auth_token
+          ? await signInWithCustomToken(auth, __initial_auth_token)
+          : await signInAnonymously(auth);
+        enterPortal(cred.user);
+      } catch (err) {
+        console.error(err);
+        toast('Could not sign in to preview.', 'error');
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      cleanupListeners();
+      await signOut(auth);
+      document.getElementById('portalApp').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = b === btn
+            ? 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition'
+            : 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition';
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      });
+    });
+
+    // Workspace Switcher & Creation
+    document.getElementById('workspaceSelect').addEventListener('change', (e) => {
+      activeWorkspaceId = e.target.value;
+      renderWorkspaceUI();
+      renderAllTabs();
+    });
+
+    document.getElementById('newWorkspaceBtn').addEventListener('click', () => {
+      document.getElementById('workspaceForm').reset();
+      document.getElementById('workspaceModal').classList.remove('hidden');
+    });
+    document.getElementById('closeWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
+    document.getElementById('cancelWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
+
+    document.getElementById('workspaceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const name = document.getElementById('wsNameInput').value.trim();
+      const clientEmail = document.getElementById('wsEmailInput').value.trim();
+      const driveUrl = document.getElementById('wsDriveInput').value.trim();
+      try {
+        const ref = await addDoc(wsCol(), { name, clientEmail, driveUrl, createdAt: new Date().toISOString() });
+        activeWorkspaceId = ref.id;
+        document.getElementById('workspaceModal').classList.add('hidden');
+        toast(`Workspace "${name}" created!`);
+      } catch (err) {
+        console.error(err);
+        toast('Could not create workspace.', 'error');
+      }
+    });
+
+    // Task Filters
+    document.getElementById('filterActiveBtn').addEventListener('click', () => {
+      showBinned = false;
+      document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+      renderTasks();
+    });
+    document.getElementById('filterBinBtn').addEventListener('click', () => {
+      showBinned = true;
+      document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+      renderTasks();
+    });
+    document.getElementById('filterStatus').addEventListener('change', renderTasks);
+    document.getElementById('filterCadence').addEventListener('change', renderTasks);
+    document.getElementById('filterSearch').addEventListener('input', renderTasks);
+
+    // Task Modal
+    document.getElementById('openNewTaskBtn').addEventListener('click', () => openTaskModal(null));
+    document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+    document.getElementById('cancelTaskModalBtn').addEventListener('click', closeTaskModal);
+
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !activeWorkspaceId) return;
+      const id = document.getElementById('taskIdInput').value;
+      const payload = {
+        workspaceId: activeWorkspaceId,
+        title: document.getElementById('taskTitleInput').value.trim(),
+        description: document.getElementById('taskDescInput').value.trim(),
+        dueDate: document.getElementById('taskDateInput').value,
+        timeSlot: document.getElementById('taskTimeSlotInput').value.trim(),
+        cadence: document.getElementById('taskCadenceInput').value,
+        status: document.getElementById('taskStatusInput').value,
+        driveUrl: document.getElementById('taskDriveInput').value.trim(),
+        isBinned: false
+      };
+
+      const stamp = new Date().toLocaleString('en-AU');
+      try {
+        if (id) {
+          const existing = allTasks.find(t => t.id === id);
+          payload.auditLog = [...(existing?.auditLog || []), `${stamp}: Updated task (${payload.status})`];
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), payload);
+          toast('Task updated!');
+        } else {
+          payload.auditLog = [`${stamp}: Created task`];
+          await addDoc(tasksCol(), payload);
+          toast('Task added!');
+        }
+        closeTaskModal();
+      } catch (err) {
+        console.error(err);
+        toast('Failed to save task.', 'error');
+      }
+    });
+
+    // Calendar navigation
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+      renderCalendar();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+      renderCalendar();
+    });
+
+    // Post Message
+    document.getElementById('messageForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !activeWorkspaceId) return;
+      const body = document.getElementById('msgBodyInput').value.trim();
+      const taskId = document.getElementById('msgTaskTag').value;
+      if (!body) return;
+      try {
+        await addDoc(msgsCol(), {
+          workspaceId: activeWorkspaceId,
+          body,
+          taskId,
+          author: currentUser.email || (isAdmin ? 'Damien (Admin)' : 'Client'),
+          createdAt: new Date().toISOString()
+        });
+        document.getElementById('msgBodyInput').value = '';
+        document.getElementById('msgTaskTag').value = '';
+        toast('Message posted.');
+      } catch (err) {
+        console.error(err);
+        toast('Could not post message.', 'error');
+      }
+    });
+
+    // Settings Form
+    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser || !activeWorkspaceId) return;
+      try {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces', activeWorkspaceId), {
+          name: document.getElementById('setWsName').value.trim(),
+          clientEmail: document.getElementById('setWsEmail').value.trim(),
+          driveUrl: document.getElementById('setWsDrive').value.trim()
+        });
+        toast('Workspace settings saved!');
+      } catch (err) {
+        console.error(err);
+        toast('Could not save settings.', 'error');
+      }
+    });
+
+    // Confirm modal buttons
+    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      if (typeof confirmCallback === 'function') await confirmCallback();
+      closeConfirm();
+    });
+
+    // Auto-check existing session
+    if (auth) {
+      onAuthStateChanged(auth, (user) => {
+        if (user && !currentUser) {
+          enterPortal(user);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
