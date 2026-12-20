@@ -132,7 +132,7 @@
     </div>
   </div>
 
-  <!-- Create Workspace Modal (Admin Only) -->
+  <!-- Create Workspace Modal (Management Only) -->
   <div id="workspaceModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -207,7 +207,7 @@
         </div>
 
         <button id="guestDemoBtn" type="button" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition border border-slate-200">
-          Enter as Admin Preview (Damien)
+          Enter Management Preview
         </button>
 
         <p class="text-[11px] text-slate-500 text-center">
@@ -237,7 +237,7 @@
 
         <!-- Workspace Switcher & User Controls -->
         <div class="flex flex-wrap items-center gap-2">
-          <div id="adminWorkspaceControls" class="flex items-center gap-2">
+          <div id="managementWorkspaceControls" class="flex items-center gap-2">
             <select id="workspaceSelect" class="bg-slate-800 text-slate-100 text-xs sm:text-sm rounded-xl border border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[200px] truncate">
               <option value="">Loading workspaces...</option>
             </select>
@@ -267,6 +267,17 @@
         <button data-tab="settings" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition">Workspace Settings</button>
       </div>
     </header>
+
+    <!-- Preview Mode Banner -->
+    <div id="previewModeBanner" class="hidden bg-amber-50 border-b border-amber-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+        <span class="font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+          Preview Mode (Local Storage) &mdash; Signed in as Management
+        </span>
+        <button id="previewSignOutBtn" type="button" class="text-xs font-semibold text-amber-900 underline hover:text-amber-700">Sign Out</button>
+      </div>
+    </div>
 
     <!-- Operating Boundary Banner -->
     <div class="bg-indigo-50 border-b border-indigo-100">
@@ -474,13 +485,175 @@
       ? JSON.parse(__firebase_config)
       : { apiKey: '', authDomain: '', projectId: '' };
 
+    const PREVIEW_STORAGE_KEY = 'gsa_portal_preview_data_v1';
+
     let app, auth, db;
+    let firebaseReady = false;
     try {
-      app = initializeApp(firebaseConfig);
-      auth = getAuth(app);
-      db = getFirestore(app);
+      if (firebaseConfig && firebaseConfig.apiKey) {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        firebaseReady = true;
+      }
     } catch (e) {
       console.error('Firebase init error:', e);
+    }
+
+    // State
+    let currentUser = null;
+    let isManagement = true;
+    let isPreviewMode = false;
+    let workspaces = [];
+    let allTasks = [];
+    let allMessages = [];
+    let activeWorkspaceId = '';
+    let showBinned = false;
+    let calendarDate = new Date();
+    let confirmCallback = null;
+
+    let unsubWorkspaces = null;
+    let unsubTasks = null;
+    let unsubMessages = null;
+
+    // Collection refs (strict RULE 1 paths)
+    const wsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces');
+    const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks');
+    const msgsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_messages');
+
+    // Local Preview Seed & Persistence
+    function getDefaultPreviewData() {
+      const today = todayISO();
+      return {
+        workspaces: [
+          {
+            id: 'ws_sample_trade',
+            name: 'Sample Trade Co',
+            clientEmail: 'office@sampletradeco.com.au',
+            driveUrl: 'https://drive.google.com',
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'ws_wellness_studio',
+            name: 'Local Wellness Studio',
+            clientEmail: 'hello@localwellness.com.au',
+            driveUrl: 'https://drive.google.com',
+            createdAt: new Date().toISOString()
+          }
+        ],
+        tasks: [
+          {
+            id: 'task_1',
+            workspaceId: 'ws_sample_trade',
+            title: 'Weekly Inbox Triage & Enquiry Replies',
+            description: 'Filter junk, flag urgent quotes, and send standard replies during morning focus block.',
+            dueDate: today,
+            timeSlot: '9:00 AM – 10:00 AM',
+            cadence: 'Weekly',
+            status: 'In Progress',
+            driveUrl: 'https://drive.google.com',
+            isBinned: false,
+            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+          },
+          {
+            id: 'task_2',
+            workspaceId: 'ws_sample_trade',
+            title: 'Follow Up Open Quotes',
+            description: 'Send polite follow-up emails for quotes older than 5 business days.',
+            dueDate: today,
+            timeSlot: '1:30 PM – 2:30 PM',
+            cadence: 'Fortnightly',
+            status: 'Yet to be Done',
+            driveUrl: '',
+            isBinned: false,
+            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+          },
+          {
+            id: 'task_3',
+            workspaceId: 'ws_sample_trade',
+            title: 'Monthly Receipt & Expense Prep for Bookkeeper',
+            description: 'Organise PDF receipts in the shared Google Drive folder.',
+            dueDate: today,
+            timeSlot: '10:30 AM – 12:00 PM',
+            cadence: 'Monthly',
+            status: 'Completed',
+            driveUrl: 'https://drive.google.com',
+            isBinned: false,
+            auditLog: [
+              `${new Date().toLocaleString('en-AU')}: Created by Management`,
+              `${new Date().toLocaleString('en-AU')}: Status -> Completed (Management)`
+            ]
+          },
+          {
+            id: 'task_4',
+            workspaceId: 'ws_wellness_studio',
+            title: 'Client Appointment Reminders',
+            description: 'Confirm next week’s bookings to minimise no-shows.',
+            dueDate: today,
+            timeSlot: '9:30 AM – 10:30 AM',
+            cadence: 'Weekly',
+            status: 'Yet to be Done',
+            driveUrl: '',
+            isBinned: false,
+            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+          }
+        ],
+        messages: [
+          {
+            id: 'msg_1',
+            workspaceId: 'ws_sample_trade',
+            body: 'Welcome to your Geelong Smart Admin Portal! Any files or invoices should be uploaded to the linked Google Drive folder.',
+            taskId: '',
+            author: 'Management',
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'msg_2',
+            workspaceId: 'ws_wellness_studio',
+            body: 'We have scheduled your weekly appointment reminders for the morning focus block.',
+            taskId: 'task_4',
+            author: 'Management',
+            createdAt: new Date().toISOString()
+          }
+        ]
+      };
+    }
+
+    function loadPreviewData() {
+      try {
+        const raw = localStorage.getItem(PREVIEW_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          workspaces = Array.isArray(parsed.workspaces) ? parsed.workspaces : [];
+          allTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+          allMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
+          if (workspaces.length > 0) return;
+        }
+      } catch (e) {
+        console.error('Preview load error:', e);
+      }
+      const seed = getDefaultPreviewData();
+      workspaces = seed.workspaces;
+      allTasks = seed.tasks;
+      allMessages = seed.messages;
+      savePreviewData();
+    }
+
+    function savePreviewData() {
+      try {
+        localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify({
+          workspaces,
+          tasks: allTasks,
+          messages: allMessages
+        }));
+      } catch (e) {
+        console.error('Preview save error:', e);
+      }
+    }
+
+    function getRoleLabel() {
+      if (isPreviewMode || isManagement) return 'Management';
+      return currentUser?.email || 'Client';
     }
 
     // State
@@ -536,31 +709,31 @@
       switch (status) {
         case 'Completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         case 'In Progress': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        case 'No Longer Relevant': return 'bg-slate-100 text-slate-600 border-slate-300';
-        case 'Cancelled': return 'bg-rose-50 text-rose-700 border-rose-200';
-        default: return 'bg-amber-50 text-amber-800 border-amber-200';
-      }
-    }
-
-    function todayISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-
-    // Enter Portal & Start Firestore Listeners
-    async function enterPortal(user) {
+    // Enter Portal & Start Firestore Listeners (or Preview Mode)
+    async function enterPortal(user, preview = false) {
+      isPreviewMode = preview;
       currentUser = user;
-      if (!currentUser) return;
+      if (!currentUser && !isPreviewMode) return;
 
-      const adminEmails = ['info.biz.developer@gmail.com', 'damien@geelongsmartadmin.com'];
-      isAdmin = !user.email || adminEmails.includes(user.email.toLowerCase());
+      const managementEmails = ['info.biz.developer@gmail.com'];
+      isManagement = isPreviewMode || !user?.email || managementEmails.includes(user.email.toLowerCase());
 
       document.getElementById('authScreen').classList.add('hidden');
       document.getElementById('portalApp').classList.remove('hidden');
+      document.getElementById('previewModeBanner').classList.toggle('hidden', !isPreviewMode);
+      document.getElementById('managementWorkspaceControls').classList.toggle('hidden', !isManagement);
+
+      if (isPreviewMode) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        loadPreviewData();
+        activeWorkspaceId = workspaces[0]?.id || '';
+        renderWorkspaceUI();
+        renderAllTabs();
+        toast('Entered Management Preview (Local Storage)', 'info');
+        return;
+      }
+
       document.getElementById('loadingOverlay').classList.remove('hidden');
-
-      document.getElementById('adminWorkspaceControls').classList.toggle('hidden', !isAdmin);
-
       subscribeToData();
     }
 
@@ -577,16 +750,16 @@
       // 1. Workspaces
       unsubWorkspaces = onSnapshot(wsCol(), (snap) => {
         workspaces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (!isAdmin && currentUser.email) {
+        if (!isManagement && currentUser.email) {
           workspaces = workspaces.filter(w => (w.clientEmail || '').toLowerCase() === currentUser.email.toLowerCase());
         }
         workspaces.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
-        if (workspaces.length === 0 && isAdmin) {
+        if (workspaces.length === 0 && isManagement) {
           // Seed a default starter workspace once
           addDoc(wsCol(), {
-            name: 'Demo Client — Surf Coast Trades',
-            clientEmail: 'demo@surfcoasttrades.com.au',
+            name: 'Sample Trade Co',
+            clientEmail: 'office@sampletradeco.com.au',
             driveUrl: '',
             createdAt: new Date().toISOString()
           }).catch(err => console.error('Seed workspace error:', err));
@@ -767,8 +940,17 @@
           const id = e.target.dataset.id;
           const newStatus = e.target.value;
           const task = allTasks.find(x => x.id === id);
-          if (!task || !currentUser) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Status -> ${newStatus}`];
+          if (!task) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Status -> ${newStatus} (${getRoleLabel()})`];
+          if (isPreviewMode) {
+            task.status = newStatus;
+            task.auditLog = log;
+            savePreviewData();
+            renderAllTabs();
+            toast(`Status updated to ${newStatus}`);
+            return;
+          }
+          if (!currentUser) return;
           try {
             await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { status: newStatus, auditLog: log });
             toast(`Status updated to ${newStatus}`);
@@ -787,8 +969,17 @@
         btn.addEventListener('click', async () => {
           const id = btn.dataset.id;
           const task = allTasks.find(x => x.id === id);
-          if (!task || !currentUser) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Moved to Bin`];
+          if (!task) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Moved to Bin (${getRoleLabel()})`];
+          if (isPreviewMode) {
+            task.isBinned = true;
+            task.auditLog = log;
+            savePreviewData();
+            renderAllTabs();
+            toast('Task moved to Bin.', 'info');
+            return;
+          }
+          if (!currentUser) return;
           await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: true, auditLog: log });
           toast('Task moved to Bin.', 'info');
         });
@@ -798,8 +989,17 @@
         btn.addEventListener('click', async () => {
           const id = btn.dataset.id;
           const task = allTasks.find(x => x.id === id);
-          if (!task || !currentUser) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Restored from Bin`];
+          if (!task) return;
+          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Restored from Bin (${getRoleLabel()})`];
+          if (isPreviewMode) {
+            task.isBinned = false;
+            task.auditLog = log;
+            savePreviewData();
+            renderAllTabs();
+            toast('Task restored!');
+            return;
+          }
+          if (!currentUser) return;
           await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: false, auditLog: log });
           toast('Task restored!');
         });
@@ -809,6 +1009,13 @@
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
           openConfirm('Delete Task Permanently?', 'This cannot be undone and will remove the task and its action log forever.', async () => {
+            if (isPreviewMode) {
+              allTasks = allTasks.filter(t => t.id !== id);
+              savePreviewData();
+              renderAllTabs();
+              toast('Task permanently deleted.', 'info');
+              return;
+            }
             try {
               await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id));
               toast('Task permanently deleted.', 'info');
@@ -997,39 +1204,39 @@
       const pass = document.getElementById('loginPassword').value;
       const errBox = document.getElementById('authError');
       errBox.classList.add('hidden');
+      if (!firebaseReady || !auth) {
+        errBox.textContent = 'Firebase is not configured yet. Please use "Enter Management Preview" below to explore the portal.';
+        errBox.classList.remove('hidden');
+        return;
+      }
       try {
         const cred = await signInWithEmailAndPassword(auth, email, pass);
-        enterPortal(cred.user);
+        enterPortal(cred.user, false);
       } catch (err) {
-        errBox.textContent = err.message || 'Sign in failed. Please check your credentials.';
+        errBox.textContent = (err.message || 'Sign in failed.') + ' You can also click "Enter Management Preview" below.';
         errBox.classList.remove('hidden');
       }
     });
 
-    document.getElementById('guestDemoBtn').addEventListener('click', async () => {
-      try {
-        const cred = typeof __initial_auth_token !== 'undefined' && __initial_auth_token
-          ? await signInWithCustomToken(auth, __initial_auth_token)
-          : await signInAnonymously(auth);
-        enterPortal(cred.user);
-      } catch (err) {
-        console.error(err);
-        toast('Could not sign in to preview.', 'error');
-      }
+    // Immediate, reliable Management Preview (no Firebase required)
+    document.getElementById('guestDemoBtn').addEventListener('click', () => {
+      enterPortal({ email: 'management@geelongsmartadmin.com' }, true);
     });
 
-    document.getElementById('signOutBtn').addEventListener('click', async () => {
+    async function handleSignOut() {
       cleanupListeners();
-      await signOut(auth);
+      if (!isPreviewMode && auth) {
+        try { await signOut(auth); } catch (e) { console.error(e); }
+      }
+      currentUser = null;
+      isPreviewMode = false;
       document.getElementById('portalApp').classList.add('hidden');
+      document.getElementById('previewModeBanner').classList.add('hidden');
       document.getElementById('authScreen').classList.remove('hidden');
-    });
+    }
 
-    // Tabs
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => {
+    document.getElementById('signOutBtn').addEventListener('click', handleSignOut);
+    document.getElementById('previewSignOutBtn').addEventListener('click', handleSignOut);
           b.className = b === btn
             ? 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition'
             : 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition';
@@ -1055,10 +1262,21 @@
 
     document.getElementById('workspaceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!currentUser) return;
       const name = document.getElementById('wsNameInput').value.trim();
       const clientEmail = document.getElementById('wsEmailInput').value.trim();
       const driveUrl = document.getElementById('wsDriveInput').value.trim();
+      if (isPreviewMode) {
+        const newWs = { id: 'ws_' + Date.now(), name, clientEmail, driveUrl, createdAt: new Date().toISOString() };
+        workspaces.push(newWs);
+        activeWorkspaceId = newWs.id;
+        savePreviewData();
+        renderWorkspaceUI();
+        renderAllTabs();
+        document.getElementById('workspaceModal').classList.add('hidden');
+        toast(`Workspace "${name}" created!`);
+        return;
+      }
+      if (!currentUser) return;
       try {
         const ref = await addDoc(wsCol(), { name, clientEmail, driveUrl, createdAt: new Date().toISOString() });
         activeWorkspaceId = ref.id;
@@ -1094,7 +1312,7 @@
 
     document.getElementById('taskForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!currentUser || !activeWorkspaceId) return;
+      if (!activeWorkspaceId) return;
       const id = document.getElementById('taskIdInput').value;
       const payload = {
         workspaceId: activeWorkspaceId,
@@ -1109,14 +1327,36 @@
       };
 
       const stamp = new Date().toLocaleString('en-AU');
+      if (isPreviewMode) {
+        if (id) {
+          const existing = allTasks.find(t => t.id === id);
+          if (existing) {
+            Object.assign(existing, payload, {
+              auditLog: [...(existing.auditLog || []), `${stamp}: Updated task (${payload.status}) — ${getRoleLabel()}`]
+            });
+          }
+          toast('Task updated!');
+        } else {
+          payload.id = 'task_' + Date.now();
+          payload.auditLog = [`${stamp}: Created task — ${getRoleLabel()}`];
+          allTasks.push(payload);
+          toast('Task added!');
+        }
+        savePreviewData();
+        renderAllTabs();
+        closeTaskModal();
+        return;
+      }
+
+      if (!currentUser) return;
       try {
         if (id) {
           const existing = allTasks.find(t => t.id === id);
-          payload.auditLog = [...(existing?.auditLog || []), `${stamp}: Updated task (${payload.status})`];
+          payload.auditLog = [...(existing?.auditLog || []), `${stamp}: Updated task (${payload.status}) — ${getRoleLabel()}`];
           await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), payload);
           toast('Task updated!');
         } else {
-          payload.auditLog = [`${stamp}: Created task`];
+          payload.auditLog = [`${stamp}: Created task — ${getRoleLabel()}`];
           await addDoc(tasksCol(), payload);
           toast('Task added!');
         }
@@ -1140,18 +1380,29 @@
     // Post Message
     document.getElementById('messageForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!currentUser || !activeWorkspaceId) return;
+      if (!activeWorkspaceId) return;
       const body = document.getElementById('msgBodyInput').value.trim();
       const taskId = document.getElementById('msgTaskTag').value;
       if (!body) return;
+      const msgPayload = {
+        workspaceId: activeWorkspaceId,
+        body,
+        taskId,
+        author: getRoleLabel(),
+        createdAt: new Date().toISOString()
+      };
+      if (isPreviewMode) {
+        allMessages.push({ id: 'msg_' + Date.now(), ...msgPayload });
+        savePreviewData();
+        renderMessages();
+        document.getElementById('msgBodyInput').value = '';
+        document.getElementById('msgTaskTag').value = '';
+        toast('Message posted.');
+        return;
+      }
+      if (!currentUser) return;
       try {
-        await addDoc(msgsCol(), {
-          workspaceId: activeWorkspaceId,
-          body,
-          taskId,
-          author: currentUser.email || (isAdmin ? 'Damien (Admin)' : 'Client'),
-          createdAt: new Date().toISOString()
-        });
+        await addDoc(msgsCol(), msgPayload);
         document.getElementById('msgBodyInput').value = '';
         document.getElementById('msgTaskTag').value = '';
         toast('Message posted.');
@@ -1164,13 +1415,23 @@
     // Settings Form
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!currentUser || !activeWorkspaceId) return;
+      if (!activeWorkspaceId) return;
+      const updates = {
+        name: document.getElementById('setWsName').value.trim(),
+        clientEmail: document.getElementById('setWsEmail').value.trim(),
+        driveUrl: document.getElementById('setWsDrive').value.trim()
+      };
+      if (isPreviewMode) {
+        const ws = getActiveWorkspace();
+        if (ws) Object.assign(ws, updates);
+        savePreviewData();
+        renderWorkspaceUI();
+        toast('Workspace settings saved!');
+        return;
+      }
+      if (!currentUser) return;
       try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces', activeWorkspaceId), {
-          name: document.getElementById('setWsName').value.trim(),
-          clientEmail: document.getElementById('setWsEmail').value.trim(),
-          driveUrl: document.getElementById('setWsDrive').value.trim()
-        });
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces', activeWorkspaceId), updates);
         toast('Workspace settings saved!');
       } catch (err) {
         console.error(err);
@@ -1188,8 +1449,8 @@
     // Auto-check existing session
     if (auth) {
       onAuthStateChanged(auth, (user) => {
-        if (user && !currentUser) {
-          enterPortal(user);
+        if (user && !currentUser && !isPreviewMode) {
+          enterPortal(user, false);
         }
       });
     }
