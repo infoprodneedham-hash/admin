@@ -656,25 +656,13 @@
       return currentUser?.email || 'Client';
     }
 
-    // State
-    let currentUser = null;
-    let isAdmin = true; // Damien preview & admin email treated as admin
-    let workspaces = [];
-    let allTasks = [];
-    let allMessages = [];
-    let activeWorkspaceId = '';
-    let showBinned = false;
-    let calendarDate = new Date();
-    let confirmCallback = null;
-
-    let unsubWorkspaces = null;
-    let unsubTasks = null;
-    let unsubMessages = null;
-
-    // Collection refs (strict RULE 1 paths)
-    const wsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces');
-    const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks');
-    const msgsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_messages');
+    function todayISO() {
+      const d = new Date();
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
 
     // UI Helpers
     function toast(msg, type = 'success') {
@@ -709,6 +697,12 @@
       switch (status) {
         case 'Completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         case 'In Progress': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case 'No Longer Relevant': return 'bg-slate-100 text-slate-600 border-slate-300';
+        case 'Cancelled': return 'bg-rose-50 text-rose-700 border-rose-200';
+        default: return 'bg-amber-50 text-amber-700 border-amber-200';
+      }
+    }
+
     // Enter Portal & Start Firestore Listeners (or Preview Mode)
     async function enterPortal(user, preview = false) {
       isPreviewMode = preview;
@@ -1237,6 +1231,12 @@
 
     document.getElementById('signOutBtn').addEventListener('click', handleSignOut);
     document.getElementById('previewSignOutBtn').addEventListener('click', handleSignOut);
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
           b.className = b === btn
             ? 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition'
             : 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition';
