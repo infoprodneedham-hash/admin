@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geelong Smart Admin — Diagnostic Admin Health Check</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            navy: {
+              800: '#1e293b',
+              900: '#0f172a',
+              950: '#020617',
+            },
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Hide number input spinners for cleaner dashboard UI */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.5;
+    }
+
+    /* Status radio pill styling */
+    .status-pill input:checked + span.pill-well {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+      font-weight: 600;
+    }
+    .status-pill input:checked + span.pill-slow {
+      background-color: #fffbeb;
+      border-color: #f59e0b;
+      color: #92400e;
+      font-weight: 600;
+    }
+    .status-pill input:checked + span.pill-behind {
+      background-color: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .status-pill input:checked + span.pill-na {
+      background-color: #f1f5f9;
+      border-color: #64748b;
+      color: #334155;
+      font-weight: 600;
+    }
+
+    /* Print-only elements hidden on screen */
+    .print-only {
+      display: none;
+    }
+
+    /* Toast animation */
+    @keyframes slideIn {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideIn 0.22s ease-out forwards;
+    }
+
+    /* =========================================
+       PRINT / PDF REPORT STYLESHEET
+       ========================================= */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11px !important;
+        line-height: 1.4 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-flex {
+        display: flex !important;
+      }
+
+      .print-inline {
+        display: inline-flex !important;
+      }
+
+      .print-reset-sticky {
+        position: static !important;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+      }
+
+      .print-container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .sector-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        margin-bottom: 12px !important;
+      }
+
+      .sector-body {
+        display: block !important;
+      }
+
+      .summary-block,
+      .priority-block,
+      .recommendations-block,
+      .snapshot-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+
+      /* Hide unchecked task rows in print */
+      .task-row-unchecked {
+        display: none !important;
+      }
+
+      /* Clean input appearance in print */
+      input[type="text"],
+      input[type="date"],
+      input[type="number"],
+      textarea,
+      select {
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        color: #0f172a !important;
+        font-weight: 500 !important;
+        resize: none !important;
+      }
+
+      /* Ensure checked status pill looks sharp in print */
+      .status-pill input:not(:checked) + span {
+        display: none !important;
+      }
+      .status-pill input:checked + span {
+        display: inline-block !important;
+        padding: 2px 8px !important;
+        border-radius: 9999px !important;
+        border-width: 1px !important;
+        font-size: 9.5px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Keep badge/bar colors in print */
+      .print-color {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Force unselected recommendation cards hidden in print */
+      .rec-card-unchecked {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =========================================
+       TOP NAVIGATION / ACTION BAR (Hidden in Print)
+       ========================================= -->
+  <header class="no-print bg-navy-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center shadow-md shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Geelong Smart Admin</h1>
+          <p class="text-xs text-teal-300 font-medium">Diagnostic Admin Health Check &bull; Partner of Geelong Design Studio</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Saved Profiles Switcher -->
+        <div class="flex items-center bg-slate-800 rounded-lg border border-slate-700 px-2 py-1">
+          <label for="profileSwitcher" class="sr-only">Saved Client Profiles</label>
+          <select id="profileSwitcher" class="bg-slate-800 text-xs sm:text-sm text-slate-100 focus:outline-none pr-2 max-w-[170px] sm:max-w-[210px] truncate">
+            <option value="">Saved Profiles...</option>
+          </select>
+          <button id="deleteProfileBtn" type="button" title="Delete selected saved profile" class="ml-1 p-1 text-slate-400 hover:text-rose-400 rounded transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+
+        <button id="newClientBtn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-lg transition">
+          New Client
+        </button>
+
+        <button id="saveSnapshotBtn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium bg-teal-600 hover:bg-teal-500 text-white rounded-lg transition shadow-sm">
+          Save Snapshot
+        </button>
+
+        <button id="exportJsonBtn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-lg transition">
+          Export JSON
+        </button>
+
+        <button id="importJsonBtn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-lg transition">
+          Import JSON
+        </button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+
+        <button id="printReportBtn" type="button" class="px-3 py-1.5 text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition shadow-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+          </svg>
+          Print / PDF Report
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================
+       PRINT-ONLY BRANDED REPORT HEADER
+       ========================================= -->
+  <div class="print-only print-container mb-4 pb-3 border-b-2 border-teal-600">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Geelong Smart Admin</h1>
+        <p class="text-sm font-semibold text-teal-700">Diagnostic Admin Health Check Report</p>
+        <p class="text-[10px] text-slate-500 mt-0.5">Partner branch of Geelong Design Studio &bull; Operating alongside Sole Trader Admin</p>
+      </div>
+      <div class="text-right text-[10px] text-slate-600">
+        <p class="font-semibold text-slate-800">geelongsmartadmin.com</p>
+        <p>0437 179 359</p>
+        <p>info.biz.developer@gmail.com</p>
+        <p class="mt-1 text-slate-500">Generated: <span id="printGeneratedDate"></span></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       MAIN CONTENT
+       ========================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 print-container">
+
+    <!-- Operating Boundary Notice -->
+    <div class="bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 flex items-start gap-3 print-color">
+      <svg class="w-5 h-5 text-teal-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <div class="text-xs sm:text-sm text-teal-900">
+        <span class="font-semibold">Service Operating Boundary:</span> Geelong Smart Admin delivers work in <strong>scheduled daily focus blocks during Monday–Friday, 8:30 AM – 5:30 PM</strong>. We do <em>not</em> provide live phone reception or 24/7 inbox monitoring.
+      </div>
+    </div>
+
+    <!-- 1. BUSINESS SNAPSHOT -->
+    <section class="snapshot-block bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">1. Business Snapshot</h2>
+          <p class="text-xs text-slate-500">Client details captured post-meet-and-greet.</p>
+        </div>
+        <span class="no-print text-[11px] text-slate-400" id="autoSaveStatus">Auto-saved locally</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="lg:col-span-2">
+          <label for="businessName" class="block text-xs font-semibold text-slate-600 mb-1">Client Business Name</label>
+          <input id="businessName" type="text" placeholder="e.g., Surf Coast Plumbing Pty Ltd" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+        </div>
+        <div>
+          <label for="contactName" class="block text-xs font-semibold text-slate-600 mb-1">Contact Name</label>
+          <input id="contactName" type="text" placeholder="e.g., Sarah Mitchell" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+        </div>
+        <div>
+          <label for="industry" class="block text-xs font-semibold text-slate-600 mb-1">Industry / Trade</label>
+          <input id="industry" type="text" placeholder="e.g., Electrical, Café, Allied Health" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+        </div>
+        <div>
+          <label for="auditDate" class="block text-xs font-semibold text-slate-600 mb-1">Audit Date</label>
+          <input id="auditDate" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+        </div>
+      </div>
+
+      <!-- Team Size Segmented Buttons -->
+      <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+        <span class="text-xs font-semibold text-slate-600">Team Size:</span>
+        <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5 no-print" id="teamSizeGroup">
+          <button type="button" data-size="Solo" class="team-size-btn px-3 py-1.5 text-xs font-medium rounded-md transition">Solo</button>
+          <button type="button" data-size="2–5" class="team-size-btn px-3 py-1.5 text-xs font-medium rounded-md transition">2–5</button>
+          <button type="button" data-size="6+" class="team-size-btn px-3 py-1.5 text-xs font-medium rounded-md transition">6+</button>
+        </div>
+        <span id="teamSizePrintValue" class="print-only text-sm font-semibold text-slate-900"></span>
+        <span class="no-print text-[11px] text-slate-500">(Selecting 2–5 or 6+ automatically expands Sector 6: Staff &amp; Team Admin)</span>
+      </div>
+    </section>
+
+    <!-- 2. LIVE STICKY RESULTS SUMMARY BAR / DASHBOARD -->
+    <section class="summary-block print-reset-sticky lg:sticky lg:top-[68px] z-30 bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-md p-4 sm:p-5">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-center">
+        <!-- KPI 1 -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 print-color">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Current Admin</p>
+          <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5"><span id="kpiCurrent">0.00</span> <span class="text-xs font-medium text-slate-500">hrs/wk</span></p>
+        </div>
+        <!-- KPI 2 -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 print-color">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Streamlined</p>
+          <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5"><span id="kpiStreamlined">0.00</span> <span class="text-xs font-medium text-slate-500">hrs/wk</span></p>
+        </div>
+        <!-- KPI 3 (Highlighted) -->
+        <div class="bg-gradient-to-br from-teal-600 to-emerald-600 rounded-xl p-3 text-white shadow-sm print-color">
+          <p class="text-[11px] font-semibold text-teal-100 uppercase tracking-wider">Net Reclaimed</p>
+          <p class="text-xl sm:text-2xl font-extrabold mt-0.5"><span id="kpiSavedWeekly">0.00</span> <span class="text-xs font-medium text-teal-100">hrs/wk</span></p>
+        </div>
+        <!-- KPI 4 Monthly -->
+        <div class="bg-teal-50 rounded-xl p-3 border border-teal-200 print-color">
+          <p class="text-[11px] font-semibold text-teal-700 uppercase tracking-wider">Monthly (~4.33x)</p>
+          <p class="text-xl sm:text-2xl font-bold text-teal-900 mt-0.5"><span id="kpiSavedMonthly">0.0</span> <span class="text-xs font-medium text-teal-700">hrs/mo</span></p>
+        </div>
+        <!-- KPI 5 Annual -->
+        <div class="col-span-2 lg:col-span-1 bg-emerald-50 rounded-xl p-3 border border-emerald-200 print-color">
+          <p class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Annual (52x)</p>
+          <p class="text-xl sm:text-2xl font-bold text-emerald-900 mt-0.5"><span id="kpiSavedAnnual">0.0</span> <span class="text-xs font-medium text-emerald-700">hrs/yr</span></p>
+        </div>
+      </div>
+
+      <!-- Visual Comparison Bar -->
+      <div class="mt-3 pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between text-[11px] font-medium text-slate-600 mb-1.5">
+          <span>Admin Time Reduction: <strong id="kpiReductionPct" class="text-teal-700">0%</strong></span>
+          <span>Included tasks: <strong id="kpiIncludedCount">0</strong></span>
+        </div>
+        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden flex print-color">
+          <div id="barStreamlined" class="h-full bg-slate-600 transition-all duration-300" style="width: 0%;" title="Streamlined Hours"></div>
+          <div id="barSaved" class="h-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300" style="width: 0%;" title="Hours Reclaimed"></div>
+        </div>
+        <div class="flex items-center gap-4 mt-1.5 text-[10px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-600 inline-block print-color"></span> Streamlined Hours</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block print-color"></span> Reclaimed Time</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SECTOR-BY-SECTOR AUDIT -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between no-print">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">2. Sector-by-Sector Admin Audit</h2>
+          <p class="text-xs text-slate-500">Tick relevant tasks, select their current status, and compare current vs. streamlined weekly hours.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="expandAllBtn" type="button" class="text-xs font-medium text-teal-700 hover:text-teal-900 px-2.5 py-1 rounded-md hover:bg-teal-50 transition">Expand All</button>
+          <button id="collapseAllBtn" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-md hover:bg-slate-100 transition">Collapse All</button>
+        </div>
+      </div>
+
+      <div id="sectorsContainer" class="space-y-4">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- 4. AUTO-GENERATED PRIORITY ACTION LIST -->
+    <section class="priority-block bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">3. Priority Action List</h2>
+          <p class="text-xs text-slate-500">Auto-generated from included tasks marked <span class="text-rose-700 font-semibold">Not Being Done / Falling Behind</span> (listed first) or <span class="text-amber-700 font-semibold">Currently Inefficient / Slow</span>.</p>
+        </div>
+        <span id="priorityCountBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 print-color">0 flagged</span>
+      </div>
+
+      <div id="priorityListContainer">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- 5. RECOMMENDED NEXT STEPS / UPGRADES -->
+    <section class="recommendations-block bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="mb-4 pb-3 border-b border-slate-100">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">4. Recommended Next Steps &amp; Upgrades</h2>
+        <p class="text-xs text-slate-500">Select the tailored options discussed for this client. Only selected options appear in the printed report.</p>
+      </div>
+
+      <div id="recommendationsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <div>
+        <label for="consultantSummary" class="block text-xs font-semibold text-slate-600 mb-1.5">Consultant Summary / Next Meeting Notes</label>
+        <textarea id="consultantSummary" rows="3" placeholder="Summarise immediate quick wins, agreed priorities, or next follow-up date..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"></textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================
+       FOOTER (Visible on Screen & Print)
+       ========================================= -->
+  <footer class="mt-8 border-t border-slate-200 bg-white print-color">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="font-semibold text-slate-800">
+        Geelong Smart Admin <span class="text-slate-400 font-normal">|</span>
+        <a href="tel:0437179359" class="hover:text-teal-700">0437 179 359</a> <span class="text-slate-400 font-normal">|</span>
+        <a href="mailto:info.biz.developer@gmail.com" class="hover:text-teal-700">info.biz.developer@gmail.com</a> <span class="text-slate-400 font-normal">|</span>
+        <a href="https://geelongsmartadmin.com" target="_blank" rel="noopener noreferrer" class="text-teal-700 hover:underline">geelongsmartadmin.com</a>
+      </div>
+      <div class="text-[11px] text-slate-500 text-center sm:text-right">
+        Scheduled daily focus blocks: Mon–Fri, 8:30 AM – 5:30 PM (no live phone reception or 24/7 inbox monitoring).
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <!-- =========================================
+       APPLICATION JAVASCRIPT
+       ========================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_CURRENT_KEY = 'gsa_health_check_current_v1';
+      const STORAGE_PROFILES_KEY = 'gsa_health_check_profiles_v1';
+
+      // Canonical sector & task structure
+      const SECTOR_DEFINITIONS = [
+        {
+          id: 's1',
+          title: 'Sector 1: Inbox, Calls & Communication',
+          optional: false,
+          tasks: [
+            { id: 's1_t1', name: 'Triaging daily emails & filtering junk', helper: '' },
+            { id: 's1_t2', name: 'Responding to routine customer enquiries (email / social DMs)', helper: '' },
+            { id: 's1_t3', name: 'Checking voicemails & returning routine calls', helper: 'Scheduled blocks; no live reception' },
+            { id: 's1_t4', name: 'Managing spam / unsubscribing / folder organisation', helper: '' }
+          ]
+        },
+        {
+          id: 's2',
+          title: 'Sector 2: Calendar, Bookings & Scheduling',
+          optional: false,
+          tasks: [
+            { id: 's2_t1', name: 'Booking client appointments / jobs', helper: '' },
+            { id: 's2_t2', name: 'Sending appointment reminders (reducing no-shows)', helper: '' },
+            { id: 's2_t3', name: 'Rescheduling / managing cancellations', helper: '' },
+            { id: 's2_t4', name: 'Blocking out dedicated "on the tools" / focus time', helper: '' }
+          ]
+        },
+        {
+          id: 's3',
+          title: 'Sector 3: Quotes, Invoicing & Cash-Flow Admin',
+          optional: false,
+          tasks: [
+            { id: 's3_t1', name: 'Preparing and sending quotes / estimates', helper: '' },
+            { id: 's3_t2', name: 'Following up on open / unanswered quotes', helper: '' },
+            { id: 's3_t3', name: 'Issuing invoices promptly after job completion', helper: '' },
+            { id: 's3_t4', name: 'Chasing overdue invoices (polite reminder templates)', helper: '' },
+            { id: 's3_t5', name: 'Logging receipts & expenses for bookkeeper / BAS prep', helper: '' }
+          ]
+        },
+        {
+          id: 's4',
+          title: 'Sector 4: Customer Onboarding & Records',
+          optional: false,
+          tasks: [
+            { id: 's4_t1', name: 'Sending welcome / intake forms to new clients', helper: '' },
+            { id: 's4_t2', name: 'Updating client / job tracking spreadsheets or CRM', helper: '' },
+            { id: 's4_t3', name: 'Gathering testimonials or replying to Google Business Profile reviews', helper: '' }
+          ]
+        },
+        {
+          id: 's5',
+          title: 'Sector 5: Systems, Templates & Digital Presence',
+          optional: false,
+          tasks: [
+            { id: 's5_t1', name: 'Standardising reusable templates (quotes, invoices, email replies, checklists)', helper: '' },
+            { id: 's5_t2', name: 'Updating website text, services, or business hours', helper: '' },
+            { id: 's5_t3', name: 'Basic social media scheduling / content flow', helper: '' },
+            { id: 's5_t4', name: 'Document formatting, PDFs, or local flyer updates', helper: '' }
+          ]
+        },
+        {
+          id: 's6',
+          title: 'Sector 6: Staff & Team Admin',
+          optional: true,
+          tasks: [
+            { id: 's6_t1', name: 'Managing rosters and shift schedules', helper: '' },
+            { id: 's6_t2', name: 'Tracking staff hours / billable hours', helper: '' },
+            { id: 's6_t3', name: 'Onboarding checklists for new staff', helper: '' }
+          ]
+        }
+      ];
+
+      const RECOMMENDATIONS = [
+        {
+          id: 'rec_starter',
+          title: '5-Hour Starter Block',
+          desc: 'Tackle 1–2 immediate quick wins and clear pressing bottlenecks.'
+        },
+        {
+          id: 'rec_ongoing',
+          title: 'Ongoing Weekly Admin Support',
+          desc: 'Scheduled daily focus blocks, Mon–Fri 8:30 AM – 5:30 PM (no live reception).'
+        },
+        {
+          id: 'rec_sta',
+          title: 'Sole Trader Admin Platform',
+          desc: 'Simple day-to-day admin & tracking system designed for sole traders.'
+        },
+        {
+          id: 'rec_gds',
+          title: 'Geelong Design Studio Custom Build',
+          desc: 'Branded templates, custom quoting calculator, workflow tool, or staff roster/billable-hours portal.'
+        }
+      ];
+
+      const STATUS_OPTIONS = [
+        { value: 'well', label: 'Working Well', cls: 'pill-well' },
+        { value: 'slow', label: 'Currently Inefficient / Slow', cls: 'pill-slow' },
+        { value: 'behind', label: 'Not Being Done / Falling Behind', cls: 'pill-behind' },
+        { value: 'na', label: 'N/A', cls: 'pill-na' }
+      ];
+
+      // Create default state
+      function getTodayISO() {
+        const d = new Date();
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function createEmptyState() {
+        const tasks = {};
+        const expanded = {};
+        SECTOR_DEFINITIONS.forEach(sec => {
+          expanded[sec.id] = !sec.optional; // Sector 6 collapsed by default for Solo
+          sec.tasks.forEach(t => {
+            tasks[t.id] = {
+              included: !sec.optional,
+              status: 'na',
+              currentHrs: 0,
+              streamlinedHrs: 0,
+              notes: ''
+            };
+          });
+        });
+
+        return {
+          client: {
+            businessName: '',
+            contactName: '',
+            industry: '',
+            auditDate: getTodayISO(),
+            teamSize: 'Solo'
+          },
+          tasks,
+          expanded,
+          recommendations: [],
+          consultantSummary: '',
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      let state = createEmptyState();
+
+      // Toast helper
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+            ? 'bg-slate-800 text-white'
+            : 'bg-teal-700 text-white';
+
+        toast.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium ${colors}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 2800);
+      }
+
+      // Persistence helpers
+      function saveCurrentToLocal() {
+        try {
+          state.updatedAt = new Date().toISOString();
+          localStorage.setItem(STORAGE_CURRENT_KEY, JSON.stringify(state));
+          const el = document.getElementById('autoSaveStatus');
+          if (el) {
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            el.textContent = `Auto-saved locally at ${timeStr}`;
+          }
+        } catch (err) {
+          console.error('Failed to auto-save:', err);
+        }
+      }
+
+      function loadCurrentFromLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CURRENT_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          state = mergeWithDefaults(parsed);
+        } catch (err) {
+          console.error('Failed to load state:', err);
+        }
+      }
+
+      function mergeWithDefaults(incoming) {
+        const base = createEmptyState();
+        if (!incoming || typeof incoming !== 'object') return base;
+        base.client = { ...base.client, ...(incoming.client || {}) };
+        if (incoming.expanded) {
+          base.expanded = { ...base.expanded, ...incoming.expanded };
+        }
+        if (incoming.tasks) {
+          Object.keys(base.tasks).forEach(tid => {
+            if (incoming.tasks[tid]) {
+              base.tasks[tid] = { ...base.tasks[tid], ...incoming.tasks[tid] };
+            }
+          });
+        }
+        if (Array.isArray(incoming.recommendations)) {
+          base.recommendations = incoming.recommendations;
+        }
+        if (typeof incoming.consultantSummary === 'string') {
+          base.consultantSummary = incoming.consultantSummary;
+        }
+        return base;
+      }
+
+      function getSavedProfiles() {
+        try {
+          const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function setSavedProfiles(profiles) {
+        localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
+      }
+
+      function refreshProfileSwitcher(selectedKey = '') {
+        const select = document.getElementById('profileSwitcher');
+        const profiles = getSavedProfiles();
+        const keys = Object.keys(profiles).sort();
+
+        select.innerHTML = '<option value="">Saved Profiles...</option>';
+        keys.forEach(k => {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = k;
+          if (k === selectedKey) opt.selected = true;
+          select.appendChild(opt);
+        });
+      }
+
+      // Render Business Snapshot fields
+      function renderClientSnapshot() {
+        document.getElementById('businessName').value = state.client.businessName || '';
+        document.getElementById('contactName').value = state.client.contactName || '';
+        document.getElementById('industry').value = state.client.industry || '';
+        document.getElementById('auditDate').value = state.client.auditDate || getTodayISO();
+        document.getElementById('teamSizePrintValue').textContent = state.client.teamSize || 'Solo';
+
+        document.querySelectorAll('.team-size-btn').forEach(btn => {
+          const active = btn.dataset.size === state.client.teamSize;
+          btn.className = active
+            ? 'team-size-btn px-3 py-1.5 text-xs font-semibold rounded-md bg-teal-600 text-white shadow-sm transition'
+            : 'team-size-btn px-3 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:bg-slate-200/70 transition';
+        });
+
+        document.getElementById('consultantSummary').value = state.consultantSummary || '';
+        document.getElementById('printGeneratedDate').textContent = new Date().toLocaleDateString('en-AU', {
+          day: 'numeric', month: 'short', year: 'numeric'
+        });
+      }
+
+      // Render Sectors 1–6
+      function renderSectors() {
+        const container = document.getElementById('sectorsContainer');
+        container.innerHTML = '';
+
+        SECTOR_DEFINITIONS.forEach(sec => {
+          const isExpanded = !!state.expanded[sec.id];
+          const card = document.createElement('div');
+          card.className = 'sector-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+          card.dataset.sectorId = sec.id;
+
+          // Header
+          const header = document.createElement('button');
+          header.type = 'button';
+          header.className = 'w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/80 hover:bg-slate-100/80 transition text-left border-b border-slate-100';
+          header.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <svg class="w-4 h-4 text-slate-500 transition-transform duration-200 no-print ${isExpanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+              </svg>
+              <span class="font-bold text-sm sm:text-base text-slate-900 truncate">${sec.title}</span>
+              ${sec.optional ? '<span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700 print-color">Optional</span>' : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[11px] font-medium text-slate-500" id="secCount_${sec.id}">0 tasks</span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 print-color" id="secSaved_${sec.id}">0.00 hrs saved</span>
+            </div>
+          `;
+          header.addEventListener('click', () => {
+            state.expanded[sec.id] = !state.expanded[sec.id];
+            saveCurrentToLocal();
+            renderSectors();
+            updateCalculations();
+          });
+          card.appendChild(header);
+
+          // Body
+          const body = document.createElement('div');
+          body.className = `sector-body divide-y divide-slate-100 ${isExpanded ? 'block' : 'hidden'}`;
+
+          sec.tasks.forEach(task => {
+            const tState = state.tasks[task.id];
+            const saved = Math.max(0, (parseFloat(tState.currentHrs) || 0) - (parseFloat(tState.streamlinedHrs) || 0));
+
+            const row = document.createElement('div');
+            row.id = `row_${task.id}`;
+            row.className = `p-4 transition ${tState.included ? 'bg-white' : 'bg-slate-50/70 opacity-60 task-row-unchecked'}`;
+
+            // Top line: Include checkbox + Task name + Status pills
+            const top = document.createElement('div');
+            top.className = 'flex flex-col xl:flex-row xl:items-center justify-between gap-3';
+
+            const left = document.createElement('label');
+            left.className = 'flex items-start gap-2.5 cursor-pointer flex-1 min-w-0';
+            left.innerHTML = `
+              <input type="checkbox" class="no-print mt-1 w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 shrink-0" ${tState.included ? 'checked' : ''} />
+              <div class="min-w-0">
+                <span class="text-sm font-semibold text-slate-900 block">${task.name}</span>
+                ${task.helper ? `<span class="text-[11px] text-slate-500 block">${task.helper}</span>` : ''}
+              </div>
+            `;
+            const chk = left.querySelector('input[type="checkbox"]');
+            chk.addEventListener('change', (e) => {
+              state.tasks[task.id].included = e.target.checked;
+              row.className = `p-4 transition ${e.target.checked ? 'bg-white' : 'bg-slate-50/70 opacity-60 task-row-unchecked'}`;
+              saveCurrentToLocal();
+              updateCalculations();
+            });
+
+            // Status Radio Pills
+            const statusWrap = document.createElement('div');
+            statusWrap.className = 'flex flex-wrap gap-1.5 shrink-0';
+            STATUS_OPTIONS.forEach(opt => {
+              const pill = document.createElement('label');
+              pill.className = 'status-pill cursor-pointer';
+              pill.innerHTML = `
+                <input type="radio" name="status_${task.id}" value="${opt.value}" class="sr-only" ${tState.status === opt.value ? 'checked' : ''} />
+                <span class="${opt.cls} inline-block px-2.5 py-1 rounded-full border border-slate-200 bg-white text-[11px] text-slate-600 hover:bg-slate-50 transition select-none">${opt.label}</span>
+              `;
+              pill.querySelector('input').addEventListener('change', (e) => {
+                state.tasks[task.id].status = e.target.value;
+                saveCurrentToLocal();
+                updateCalculations();
+              });
+              statusWrap.appendChild(pill);
+            });
+
+            top.appendChild(left);
+            top.appendChild(statusWrap);
+            row.appendChild(top);
+
+            // Bottom line: Time comparison + Notes
+            const bottom = document.createElement('div');
+            bottom.className = 'mt-3 pl-0 sm:pl-6 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center';
+
+            // Current Hrs
+            const curWrap = document.createElement('div');
+            curWrap.className = 'sm:col-span-2';
+            curWrap.innerHTML = `
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-0.5">Current Hrs/Wk</label>
+              <input type="number" step="0.25" min="0" value="${tState.currentHrs}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            `;
+            curWrap.querySelector('input').addEventListener('input', (e) => {
+              const val = Math.max(0, parseFloat(e.target.value) || 0);
+              state.tasks[task.id].currentHrs = val;
+              saveCurrentToLocal();
+              updateCalculations();
+            });
+
+            // Streamlined Hrs
+            const strWrap = document.createElement('div');
+            strWrap.className = 'sm:col-span-2';
+            strWrap.innerHTML = `
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-0.5">Streamlined Hrs/Wk</label>
+              <input type="number" step="0.25" min="0" value="${tState.streamlinedHrs}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            `;
+            strWrap.querySelector('input').addEventListener('input', (e) => {
+              const val = Math.max(0, parseFloat(e.target.value) || 0);
+              state.tasks[task.id].streamlinedHrs = val;
+              saveCurrentToLocal();
+              updateCalculations();
+            });
+
+            // Saved Badge
+            const savWrap = document.createElement('div');
+            savWrap.className = 'sm:col-span-2';
+            savWrap.innerHTML = `
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-0.5">Saved / Wk</label>
+              <span id="badge_${task.id}" class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold print-color ${saved > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">${saved.toFixed(2)} hrs</span>
+            `;
+
+            // Notes
+            const noteWrap = document.createElement('div');
+            noteWrap.className = 'sm:col-span-6';
+            noteWrap.innerHTML = `
+              <label class="block text-[10px] font-semibold text-slate-500 uppercase tracking-wide mb-0.5">Notes / Action Plan</label>
+              <input type="text" placeholder="e.g., Switch manual text quotes to a reusable template" value="${escapeHtml(tState.notes || '')}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            `;
+            noteWrap.querySelector('input').addEventListener('input', (e) => {
+              state.tasks[task.id].notes = e.target.value;
+              saveCurrentToLocal();
+              renderPriorityList();
+            });
+
+            bottom.appendChild(curWrap);
+            bottom.appendChild(strWrap);
+            bottom.appendChild(savWrap);
+            bottom.appendChild(noteWrap);
+            row.appendChild(bottom);
+
+            body.appendChild(row);
+          });
+
+          card.appendChild(body);
+          container.appendChild(card);
+        });
+      }
+
+      // Render Recommendations
+      function renderRecommendations() {
+        const container = document.getElementById('recommendationsContainer');
+        container.innerHTML = '';
+
+        RECOMMENDATIONS.forEach(rec => {
+          const checked = state.recommendations.includes(rec.id);
+          const label = document.createElement('label');
+          label.className = `cursor-pointer flex items-start gap-3 p-4 rounded-xl border-2 transition ${
+            checked
+              ? 'border-teal-500 bg-teal-50/60 shadow-sm print-color'
+              : 'border-slate-200 bg-white hover:border-slate-300 rec-card-unchecked'
+          }`;
+          label.innerHTML = `
+            <input type="checkbox" class="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 shrink-0" ${checked ? 'checked' : ''} />
+            <div>
+              <p class="text-sm font-bold text-slate-900">${rec.title}</p>
+              <p class="text-xs text-slate-600 mt-0.5">${rec.desc}</p>
+            </div>
+          `;
+          label.querySelector('input').addEventListener('change', (e) => {
+            if (e.target.checked) {
+              if (!state.recommendations.includes(rec.id)) state.recommendations.push(rec.id);
+            } else {
+              state.recommendations = state.recommendations.filter(id => id !== rec.id);
+            }
+            saveCurrentToLocal();
+            renderRecommendations();
+          });
+          container.appendChild(label);
+        });
+      }
+
+      // Live KPI & Sector Rollup Calculations
+      function updateCalculations() {
+        let totalCurrent = 0;
+        let totalStreamlined = 0;
+        let totalIncluded = 0;
+
+        SECTOR_DEFINITIONS.forEach(sec => {
+          let secIncluded = 0;
+          let secSaved = 0;
+
+          sec.tasks.forEach(task => {
+            const t = state.tasks[task.id];
+            const cur = parseFloat(t.currentHrs) || 0;
+            const str = parseFloat(t.streamlinedHrs) || 0;
+            const delta = Math.max(0, cur - str);
+
+            // Update task badge
+            const badge = document.getElementById(`badge_${task.id}`);
+            if (badge) {
+              badge.textContent = `${delta.toFixed(2)} hrs`;
+              badge.className = `inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold print-color ${
+                delta > 0
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-slate-100 text-slate-500 border border-slate-200'
+              }`;
+            }
+
+            if (t.included) {
+              secIncluded++;
+              totalIncluded++;
+              totalCurrent += cur;
+              totalStreamlined += str;
+              secSaved += delta;
+            }
+          });
+
+          const countEl = document.getElementById(`secCount_${sec.id}`);
+          const savedEl = document.getElementById(`secSaved_${sec.id}`);
+          if (countEl) countEl.textContent = `${secIncluded} ${secIncluded === 1 ? 'task' : 'tasks'}`;
+          if (savedEl) savedEl.textContent = `${secSaved.toFixed(2)} hrs saved`;
+        });
+
+        const netWeekly = Math.max(0, totalCurrent - totalStreamlined);
+        const monthly = netWeekly * 4.33;
+        const annual = netWeekly * 52;
+        const pct = totalCurrent > 0 ? Math.min(100, Math.round((netWeekly / totalCurrent) * 100)) : 0;
+
+        document.getElementById('kpiCurrent').textContent = totalCurrent.toFixed(2);
+        document.getElementById('kpiStreamlined').textContent = totalStreamlined.toFixed(2);
+        document.getElementById('kpiSavedWeekly').textContent = netWeekly.toFixed(2);
+        document.getElementById('kpiSavedMonthly').textContent = monthly.toFixed(1);
+        document.getElementById('kpiSavedAnnual').textContent = annual.toFixed(1);
+        document.getElementById('kpiReductionPct').textContent = `${pct}%`;
+        document.getElementById('kpiIncludedCount').textContent = String(totalIncluded);
+
+        // Progress bars
+        const barStreamlined = document.getElementById('barStreamlined');
+        const barSaved = document.getElementById('barSaved');
+        if (totalCurrent > 0) {
+          const strPct = Math.min(100, (totalStreamlined / totalCurrent) * 100);
+          const savPct = Math.max(0, 100 - strPct);
+          barStreamlined.style.width = `${strPct.toFixed(1)}%`;
+          barSaved.style.width = `${savPct.toFixed(1)}%`;
+        } else {
+          barStreamlined.style.width = '0%';
+          barSaved.style.width = '0%';
+        }
+
+        renderPriorityList();
+      }
+
+      // Render Auto-Generated Priority Action List
+      function renderPriorityList() {
+        const container = document.getElementById('priorityListContainer');
+        const badge = document.getElementById('priorityCountBadge');
+        const flagged = [];
+
+        SECTOR_DEFINITIONS.forEach(sec => {
+          sec.tasks.forEach(task => {
+            const t = state.tasks[task.id];
+            if (!t.included) return;
+            if (t.status === 'behind' || t.status === 'slow') {
+              const saved = Math.max(0, (parseFloat(t.currentHrs) || 0) - (parseFloat(t.streamlinedHrs) || 0));
+              flagged.push({
+                sector: sec.title.replace(/^Sector \d+:\s*/, ''),
+                taskName: task.name,
+                status: t.status,
+                saved,
+                notes: t.notes || ''
+              });
+            }
+          });
+        });
+
+        // Red ('behind') listed first, then Amber ('slow')
+        flagged.sort((a, b) => (a.status === 'behind' ? -1 : 1) - (b.status === 'behind' ? -1 : 1));
+
+        badge.textContent = `${flagged.length} flagged`;
+        badge.className = flagged.length > 0
+          ? 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 print-color'
+          : 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 print-color';
+
+        if (flagged.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
+              <p class="text-sm font-medium text-slate-600">No priority bottlenecks flagged yet.</p>
+              <p class="text-xs text-slate-400 mt-1">Mark any included task as <strong>Not Being Done / Falling Behind</strong> or <strong>Currently Inefficient / Slow</strong> to populate this list.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const rowsHtml = flagged.map(item => {
+          const isBehind = item.status === 'behind';
+          const pill = isBehind
+            ? '<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 print-color">Falling Behind</span>'
+            : '<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 print-color">Inefficient / Slow</span>';
+
+          return `
+            <tr class="border-b border-slate-100 last:border-0">
+              <td class="py-2.5 pr-3 text-xs text-slate-500 font-medium whitespace-nowrap">${escapeHtml(item.sector)}</td>
+              <td class="py-2.5 pr-3 text-xs sm:text-sm font-semibold text-slate-900">${escapeHtml(item.taskName)}</td>
+              <td class="py-2.5 pr-3 whitespace-nowrap">${pill}</td>
+              <td class="py-2.5 pr-3 text-xs font-bold text-teal-700 whitespace-nowrap">${item.saved.toFixed(2)} hrs/wk</td>
+              <td class="py-2.5 text-xs text-slate-600">${item.notes ? escapeHtml(item.notes) : '<span class="text-slate-400 italic">No notes added</span>'}</td>
+            </tr>
+          `;
+        }).join('');
+
+        container.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="pb-2 pr-3">Sector</th>
+                  <th class="pb-2 pr-3">Task</th>
+                  <th class="pb-2 pr-3">Status</th>
+                  <th class="pb-2 pr-3">Hrs Saved/Wk</th>
+                  <th class="pb-2">Notes / Action Plan</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      // Bind static events
+      function bindEvents() {
+        // Snapshot fields
+        document.getElementById('businessName').addEventListener('input', (e) => {
+          state.client.businessName = e.target.value;
+          saveCurrentToLocal();
+        });
+        document.getElementById('contactName').addEventListener('input', (e) => {
+          state.client.contactName = e.target.value;
+          saveCurrentToLocal();
+        });
+        document.getElementById('industry').addEventListener('input', (e) => {
+          state.client.industry = e.target.value;
+          saveCurrentToLocal();
+        });
+        document.getElementById('auditDate').addEventListener('change', (e) => {
+          state.client.auditDate = e.target.value;
+          saveCurrentToLocal();
+        });
+        document.getElementById('consultantSummary').addEventListener('input', (e) => {
+          state.consultantSummary = e.target.value;
+          saveCurrentToLocal();
+        });
+
+        // Team Size buttons (auto-expand Sector 6 if 2–5 or 6+)
+        document.querySelectorAll('.team-size-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const size = btn.dataset.size;
+            state.client.teamSize = size;
+            if (size === '2–5' || size === '6+') {
+              state.expanded.s6 = true;
+            }
+            saveCurrentToLocal();
+            renderClientSnapshot();
+            renderSectors();
+            updateCalculations();
+          });
+        });
+
+        // Expand / Collapse all sectors
+        document.getElementById('expandAllBtn').addEventListener('click', () => {
+          SECTOR_DEFINITIONS.forEach(s => { state.expanded[s.id] = true; });
+          saveCurrentToLocal();
+          renderSectors();
+          updateCalculations();
+        });
+        document.getElementById('collapseAllBtn').addEventListener('click', () => {
+          SECTOR_DEFINITIONS.forEach(s => { state.expanded[s.id] = false; });
+          saveCurrentToLocal();
+          renderSectors();
+          updateCalculations();
+        });
+
+        // New Client
+        document.getElementById('newClientBtn').addEventListener('click', () => {
+          state = createEmptyState();
+          saveCurrentToLocal();
+          refreshProfileSwitcher('');
+          renderAll();
+          showToast('Started a fresh diagnostic health check.', 'info');
+        });
+
+        // Save Snapshot (Named Profile)
+        document.getElementById('saveSnapshotBtn').addEventListener('click', () => {
+          const bName = (state.client.businessName || '').trim() || 'Untitled Client';
+          const dateStr = state.client.auditDate || getTodayISO();
+          const key = `${bName} (${dateStr})`;
+          const profiles = getSavedProfiles();
+          profiles[key] = JSON.parse(JSON.stringify(state));
+          setSavedProfiles(profiles);
+          refreshProfileSwitcher(key);
+          showToast(`Saved snapshot: ${key}`);
+        });
+
+        // Load Saved Profile
+        document.getElementById('profileSwitcher').addEventListener('change', (e) => {
+          const key = e.target.value;
+          if (!key) return;
+          const profiles = getSavedProfiles();
+          if (profiles[key]) {
+            state = mergeWithDefaults(profiles[key]);
+            saveCurrentToLocal();
+            renderAll();
+            showToast(`Loaded profile: ${key}`, 'info');
+          }
+        });
+
+        // Delete Saved Profile
+        document.getElementById('deleteProfileBtn').addEventListener('click', () => {
+          const select = document.getElementById('profileSwitcher');
+          const key = select.value;
+          if (!key) {
+            showToast('Select a saved profile to delete.', 'info');
+            return;
+          }
+          const profiles = getSavedProfiles();
+          delete profiles[key];
+          setSavedProfiles(profiles);
+          refreshProfileSwitcher('');
+          showToast(`Deleted saved profile: ${key}`, 'info');
+        });
+
+        // Export JSON
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+          const safeName = (state.client.businessName || 'client')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'client';
+          const dateStr = state.client.auditDate || getTodayISO();
+          const filename = `gsa-health-check-${safeName}-${dateStr}.json`;
+
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`Exported ${filename}`);
+        });
+
+        // Import JSON
+        const importInput = document.getElementById('importJsonInput');
+        document.getElementById('importJsonBtn').addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              const parsed = JSON.parse(evt.target.result);
+              state = mergeWithDefaults(parsed);
+              saveCurrentToLocal();
+              renderAll();
+              showToast(`Imported snapshot from ${file.name}`);
+            } catch (err) {
+              console.error(err);
+              showToast('Invalid JSON file. Could not import.', 'error');
+            } finally {
+              importInput.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // Print / PDF Report
+        document.getElementById('printReportBtn').addEventListener('click', () => {
+          document.getElementById('printGeneratedDate').textContent = new Date().toLocaleDateString('en-AU', {
+            day: 'numeric', month: 'short', year: 'numeric'
+          });
+          window.print();
+        });
+      }
+
+      function renderAll() {
+        renderClientSnapshot();
+        renderSectors();
+        renderRecommendations();
+        updateCalculations();
+      }
+
+      // Initialize app
+      loadCurrentFromLocal();
+      refreshProfileSwitcher('');
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
