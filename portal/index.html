@@ -34,6 +34,42 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+    /* Print Report hidden on screen */
+    #printReport {
+      display: none;
+    }
+
+    /* =========================================
+       PRINT / PDF REPORT STYLESHEET
+       ========================================= */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 14mm 15mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 11px !important;
+        line-height: 1.45 !important;
+      }
+      body > *:not(#printReport) {
+        display: none !important;
+      }
+      #printReport {
+        display: block !important;
+        width: 100% !important;
+      }
+      .print-color {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .print-avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -41,7 +77,7 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
 
-  <!-- Confirmation Modal (Replaces alert/confirm) -->
+  <!-- Confirmation Modal (Replaces browser alert/confirm) -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
       <div class="flex items-start gap-3">
@@ -132,7 +168,7 @@
     </div>
   </div>
 
-  <!-- Create Workspace Modal (Management Only) -->
+  <!-- Create Workspace Modal -->
   <div id="workspaceModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -149,7 +185,7 @@
           <input id="wsNameInput" type="text" required placeholder="e.g., Surf Coast Plumbing" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
-          <label for="wsEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Client Email (for workspace access)</label>
+          <label for="wsEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Client Email (used for Email Snapshot)</label>
           <input id="wsEmailInput" type="email" placeholder="client@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </div>
         <div>
@@ -164,64 +200,146 @@
     </div>
   </div>
 
-  <!-- AUTH SCREEN -->
+  <!-- Client Snapshot Export Modal (PDF Report & Email Template) -->
+  <div id="snapshotModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full p-6 my-8 fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Client Snapshot Export</h3>
+          <p id="snapshotClientSubtitle" class="text-xs text-slate-500">Ready-to-send email update or branded PDF report.</p>
+        </div>
+        <button id="closeSnapshotModalBtn" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <!-- Quick Action Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-xs text-slate-600">
+            Exporting active tasks &amp; recent updates (binned tasks excluded).
+          </div>
+          <button id="printPdfBtn" type="button" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl transition shadow-sm flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+            </svg>
+            Print / Save PDF Report
+          </button>
+        </div>
+
+        <!-- Email Template -->
+        <div>
+          <label for="snapshotEmailSubject" class="block text-xs font-semibold text-slate-700 mb-1">Email Subject Line</label>
+          <input id="snapshotEmailSubject" type="text" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="snapshotEmailBody" class="block text-xs font-semibold text-slate-700 mb-1">Editable Email Body</label>
+          <textarea id="snapshotEmailBody" rows="12" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs sm:text-sm font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <button id="closeSnapshotFooterBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Close</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="copyEmailBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+              </svg>
+              Copy Email
+            </button>
+            <button id="mailtoEmailBtn" type="button" class="px-4 py-2 text-sm font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+              </svg>
+              Open in Email App
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       AUTH / LOCK SCREEN (Web Crypto + IndexedDB)
+       ========================================= -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950">
     <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden fade-in">
       <div class="bg-slate-900 px-6 py-6 text-white">
         <div class="flex items-center gap-3">
           <div class="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg">
             <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
             </svg>
           </div>
           <div>
             <h1 class="text-xl font-extrabold tracking-tight">Geelong Smart Admin</h1>
-            <p class="text-xs text-indigo-300 font-medium">Client Portal &bull; Partner of Geelong Design Studio</p>
+            <p class="text-xs text-indigo-300 font-medium">Management Portal &bull; Partner of Geelong Design Studio</p>
           </div>
         </div>
       </div>
+
       <div class="p-6 space-y-5">
         <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-900">
-          <strong>Scheduled Focus Blocks:</strong> Mon–Fri, 8:30 AM – 5:30 PM. No live reception or 24/7 inbox monitoring.
+          <strong>Local Vault Security:</strong> Data is stored privately in this browser's IndexedDB. No password is stored in the HTML source code.
         </div>
 
-        <form id="loginForm" class="space-y-4">
+        <!-- First-Run Setup Form -->
+        <form id="setupPasscodeForm" class="hidden space-y-4">
           <div>
-            <label for="loginEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-            <input id="loginEmail" type="email" required placeholder="you@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <h2 class="text-base font-bold text-slate-900">Create Management Passcode</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Set a passcode (minimum 6 characters) to protect your local client vault.</p>
           </div>
           <div>
-            <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-            <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label for="setupPasscode" class="block text-xs font-semibold text-slate-700 mb-1">New Passcode *</label>
+            <input id="setupPasscode" type="password" required minlength="6" placeholder="Minimum 6 characters" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
-          <p id="authError" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
-          <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
-            Sign In to Portal
+          <div>
+            <label for="setupPasscodeConfirm" class="block text-xs font-semibold text-slate-700 mb-1">Confirm Passcode *</label>
+            <input id="setupPasscodeConfirm" type="password" required minlength="6" placeholder="Re-enter passcode" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <p id="setupError" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+          <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+            Create Passcode &amp; Enter Portal
           </button>
         </form>
 
-        <div class="relative flex items-center py-1">
-          <div class="flex-grow border-t border-slate-200"></div>
-          <span class="shrink mx-3 text-[11px] font-medium text-slate-400 uppercase tracking-wider">Or quick preview</span>
-          <div class="flex-grow border-t border-slate-200"></div>
-        </div>
-
-        <button id="guestDemoBtn" type="button" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition border border-slate-200">
-          Enter Management Preview
-        </button>
+        <!-- Returning Unlock Form -->
+        <form id="unlockPasscodeForm" class="hidden space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Unlock Management Portal</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Enter your local management passcode to access client workspaces.</p>
+          </div>
+          <div>
+            <label for="unlockPasscode" class="block text-xs font-semibold text-slate-700 mb-1">Management Passcode</label>
+            <input id="unlockPasscode" type="password" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <p id="unlockError" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+          <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+            Unlock Portal
+          </button>
+          <div class="text-center pt-1">
+            <button id="resetVaultBtn" type="button" class="text-xs text-slate-400 hover:text-rose-600 underline transition">
+              Forgot passcode? Reset Local Vault
+            </button>
+          </div>
+        </form>
 
         <p class="text-[11px] text-slate-500 text-center">
-          No sensitive documents are stored here—only tasks, schedules, statuses, messages, and optional Google Drive links.
+          Mon–Fri, 8:30 AM – 5:30 PM focus blocks &bull; Store sensitive files in shared Google Drive folders.
         </p>
       </div>
     </div>
   </div>
 
-  <!-- MAIN PORTAL APP -->
+  <!-- =========================================
+       MAIN PORTAL APP
+       ========================================= -->
   <div id="portalApp" class="hidden min-h-screen flex flex-col">
     <!-- Top Header -->
     <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <!-- Brand -->
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow shrink-0">
@@ -235,16 +353,24 @@
           </div>
         </div>
 
-        <!-- Workspace Switcher & User Controls -->
+        <!-- Workspace Switcher & Controls -->
         <div class="flex flex-wrap items-center gap-2">
-          <div id="managementWorkspaceControls" class="flex items-center gap-2">
-            <select id="workspaceSelect" class="bg-slate-800 text-slate-100 text-xs sm:text-sm rounded-xl border border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[200px] truncate">
+          <div class="flex items-center gap-2">
+            <span id="clientCountBadge" class="hidden sm:inline-flex items-center px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-300">Clients: 0</span>
+            <select id="workspaceSelect" class="bg-slate-800 text-slate-100 text-xs sm:text-sm rounded-xl border border-slate-700 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[190px] truncate">
               <option value="">Loading workspaces...</option>
             </select>
             <button id="newWorkspaceBtn" type="button" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1">
               <span>+ Client</span>
             </button>
           </div>
+
+          <button id="openSnapshotBtn" type="button" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl transition shadow-sm flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+            Client Snapshot
+          </button>
 
           <a id="headerDriveBtn" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-indigo-200 border border-slate-700 text-xs font-medium rounded-xl transition items-center gap-1.5">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -253,8 +379,11 @@
             Shared Drive
           </a>
 
-          <button id="signOutBtn" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium rounded-xl transition">
-            Sign Out
+          <button id="lockPortalBtn" type="button" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-medium rounded-xl transition flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+            Lock
           </button>
         </div>
       </div>
@@ -268,33 +397,22 @@
       </div>
     </header>
 
-    <!-- Preview Mode Banner -->
-    <div id="previewModeBanner" class="hidden bg-amber-50 border-b border-amber-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-        <span class="font-semibold flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
-          Preview Mode (Local Storage) &mdash; Signed in as Management
-        </span>
-        <button id="previewSignOutBtn" type="button" class="text-xs font-semibold text-amber-900 underline hover:text-amber-700">Sign Out</button>
-      </div>
-    </div>
-
     <!-- Operating Boundary Banner -->
     <div class="bg-indigo-50 border-b border-indigo-100">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs text-indigo-900">
         <span><strong>Operating Boundary:</strong> Monday–Friday, 8:30 AM – 5:30 PM focus blocks (no live reception or 24/7 inbox monitoring).</span>
-        <span id="activeWorkspaceLabel" class="font-semibold text-indigo-700">Active: —</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="activeWorkspaceLabel" class="font-semibold text-indigo-700">Active: —</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Local IndexedDB
+          </span>
+        </div>
       </div>
     </div>
 
     <!-- Content Container -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <!-- Loading State -->
-      <div id="loadingOverlay" class="hidden py-16 text-center">
-        <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
-        <p class="text-sm text-slate-500 mt-3 font-medium">Loading workspace data...</p>
-      </div>
-
       <!-- TAB 1: TO-DO LIST -->
       <section id="tab-todos" class="tab-panel space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -381,16 +499,16 @@
       <!-- TAB 3: MESSAGE BOARD -->
       <section id="tab-messages" class="tab-panel hidden space-y-5">
         <div>
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Shared Message Board</h2>
-          <p class="text-xs text-slate-500">Asynchronous updates scoped strictly to this client workspace. Replies are actioned during Mon–Fri 8:30 AM – 5:30 PM focus blocks.</p>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Message Board &amp; Client Notes</h2>
+          <p class="text-xs text-slate-500">Log progress updates, notes, and follow-ups scoped to this client. Recent updates can be included in your Client Snapshot export.</p>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
           <form id="messageForm" class="space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div class="sm:col-span-2">
-                <label for="msgBodyInput" class="block text-xs font-semibold text-slate-700 mb-1">Post an Update or Question</label>
-                <textarea id="msgBodyInput" rows="2" required placeholder="Type your message here..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                <label for="msgBodyInput" class="block text-xs font-semibold text-slate-700 mb-1">Post an Update or Note</label>
+                <textarea id="msgBodyInput" rows="2" required placeholder="Type your update or note here..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
               </div>
               <div>
                 <label for="msgTaskTag" class="block text-xs font-semibold text-slate-700 mb-1">Tag a Task (Optional)</label>
@@ -398,7 +516,7 @@
                   <option value="">General Update</option>
                 </select>
                 <button type="submit" class="mt-2 w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">
-                  Post Message
+                  Post Note
                 </button>
               </div>
             </div>
@@ -411,32 +529,90 @@
       </section>
 
       <!-- TAB 4: WORKSPACE SETTINGS -->
-      <section id="tab-settings" class="tab-panel hidden space-y-5">
+      <section id="tab-settings" class="tab-panel hidden space-y-6">
         <div>
-          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Workspace Settings &amp; Shared Links</h2>
-          <p class="text-xs text-slate-500">Manage external Google Drive links and client workspace metadata without storing sensitive documents inside the portal.</p>
+          <h2 class="text-lg sm:text-xl font-bold text-slate-900">Workspace Settings &amp; Local Vault</h2>
+          <p class="text-xs text-slate-500">Manage client details, export/import full JSON backups, or update your local management passcode.</p>
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 max-w-2xl">
-          <form id="settingsForm" class="space-y-4">
-            <div>
-              <label for="setWsName" class="block text-xs font-semibold text-slate-700 mb-1">Workspace / Business Name</label>
-              <input id="setWsName" type="text" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Client Workspace Details -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 pb-2 border-b border-slate-100">Active Client Details</h3>
+            <form id="settingsForm" class="space-y-4">
+              <div>
+                <label for="setWsName" class="block text-xs font-semibold text-slate-700 mb-1">Workspace / Business Name</label>
+                <input id="setWsName" type="text" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="setWsEmail" class="block text-xs font-semibold text-slate-700 mb-1">Client Email Address</label>
+                <input id="setWsEmail" type="email" placeholder="client@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <p class="text-[11px] text-slate-500 mt-1">Pre-fills the "To" field when opening Client Snapshot in your email app.</p>
+              </div>
+              <div>
+                <label for="setWsDrive" class="block text-xs font-semibold text-slate-700 mb-1">Primary Shared Google Drive Folder URL</label>
+                <input id="setWsDrive" type="url" placeholder="https://drive.google.com/drive/folders/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Save Settings</button>
+                  <a id="settingsDriveTestLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold text-indigo-600 hover:underline">Open Folder &rarr;</a>
+                </div>
+                <button id="deleteWorkspaceBtn" type="button" class="px-3.5 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition">
+                  Delete Client Workspace
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Full Vault JSON Backup & Restore -->
+          <div class="space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <h3 class="text-base font-bold text-slate-900 pb-2 border-b border-slate-100">Full Vault JSON Backup &amp; Restore</h3>
+              <p class="text-xs text-slate-600">
+                Because IndexedDB lives in this browser, export a regular JSON backup of all your client workspaces, tasks, and notes.
+              </p>
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button id="exportVaultBtn" type="button" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold rounded-xl transition shadow-sm flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                  </svg>
+                  Export Full Vault (.json)
+                </button>
+                <button id="importVaultBtn" type="button" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                  Import Vault (.json)
+                </button>
+                <input id="importVaultInput" type="file" accept=".json,application/json" class="hidden" />
+              </div>
             </div>
-            <div>
-              <label for="setWsEmail" class="block text-xs font-semibold text-slate-700 mb-1">Client Email Address</label>
-              <input id="setWsEmail" type="email" placeholder="client@business.com.au" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              <p class="text-[11px] text-slate-500 mt-1">Used to match logged-in clients to their isolated workspace.</p>
+
+            <!-- Change Management Passcode -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <h3 class="text-base font-bold text-slate-900 pb-2 border-b border-slate-100">Change Management Passcode</h3>
+              <form id="changePasscodeForm" class="space-y-3">
+                <div>
+                  <label for="currentPassInput" class="block text-xs font-semibold text-slate-700 mb-1">Current Passcode</label>
+                  <input id="currentPassInput" type="password" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="newPassInput" class="block text-xs font-semibold text-slate-700 mb-1">New Passcode (min 6)</label>
+                    <input id="newPassInput" type="password" required minlength="6" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <div>
+                    <label for="confirmNewPassInput" class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Passcode</label>
+                    <input id="confirmNewPassInput" type="password" required minlength="6" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                </div>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition shadow-sm">
+                  Update Passcode
+                </button>
+              </form>
             </div>
-            <div>
-              <label for="setWsDrive" class="block text-xs font-semibold text-slate-700 mb-1">Primary Shared Google Drive Folder URL</label>
-              <input id="setWsDrive" type="url" placeholder="https://drive.google.com/drive/folders/..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-            <div class="pt-3 flex items-center gap-3">
-              <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Save Settings</button>
-              <a id="settingsDriveTestLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold text-indigo-600 hover:underline">Open Folder &rarr;</a>
-            </div>
-          </form>
+          </div>
         </div>
       </section>
     </main>
@@ -457,93 +633,235 @@
     </footer>
   </div>
 
-  <!-- Firebase App & Logic -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signInWithCustomToken,
-      signInAnonymously,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore,
-      collection,
-      doc,
-      addDoc,
-      setDoc,
-      updateDoc,
-      deleteDoc,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <!-- =========================================
+       PRINT-ONLY CLIENT PROGRESS REPORT
+       ========================================= -->
+  <div id="printReport" class="text-slate-900">
+    <!-- Populated dynamically before window.print() -->
+  </div>
 
-    // Environment-provided globals
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'gsa-portal-default';
-    const firebaseConfig = typeof __firebase_config !== 'undefined'
-      ? JSON.parse(__firebase_config)
-      : { apiKey: '', authDomain: '', projectId: '' };
+  <!-- =========================================
+       APPLICATION JAVASCRIPT (IndexedDB + Web Crypto)
+       ========================================= -->
+  <script>
+    (function () {
+      'use strict';
 
-    const PREVIEW_STORAGE_KEY = 'gsa_portal_preview_data_v1';
+      const DB_NAME = 'gsa_portal_db';
+      const DB_VERSION = 1;
+      const PBKDF2_ITERATIONS = 100000;
 
-    let app, auth, db;
-    let firebaseReady = false;
-    try {
-      if (firebaseConfig && firebaseConfig.apiKey) {
-        app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        firebaseReady = true;
+      let db = null;
+      let isUnlocked = false;
+      let workspaces = [];
+      let allTasks = [];
+      let allMessages = [];
+      let activeWorkspaceId = '';
+      let showBinned = false;
+      let calendarDate = new Date();
+      let confirmCallback = null;
+
+      // =========================================
+      // 1. INDEXEDDB WRAPPER
+      // =========================================
+      function openDatabase() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains('meta')) {
+              database.createObjectStore('meta', { keyPath: 'key' });
+            }
+            if (!database.objectStoreNames.contains('workspaces')) {
+              database.createObjectStore('workspaces', { keyPath: 'id' });
+            }
+            if (!database.objectStoreNames.contains('tasks')) {
+              database.createObjectStore('tasks', { keyPath: 'id' });
+            }
+            if (!database.objectStoreNames.contains('messages')) {
+              database.createObjectStore('messages', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = (e) => reject(e.target.error);
+        });
       }
-    } catch (e) {
-      console.error('Firebase init error:', e);
-    }
 
-    // State
-    let currentUser = null;
-    let isManagement = true;
-    let isPreviewMode = false;
-    let workspaces = [];
-    let allTasks = [];
-    let allMessages = [];
-    let activeWorkspaceId = '';
-    let showBinned = false;
-    let calendarDate = new Date();
-    let confirmCallback = null;
+      function dbGet(storeName, key) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-    let unsubWorkspaces = null;
-    let unsubTasks = null;
-    let unsubMessages = null;
+      function dbGetAll(storeName) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const req = tx.objectStore(storeName).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-    // Collection refs (strict RULE 1 paths)
-    const wsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces');
-    const tasksCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks');
-    const msgsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_messages');
+      function dbPut(storeName, value) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).put(value);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
 
-    // Local Preview Seed & Persistence
-    function getDefaultPreviewData() {
-      const today = todayISO();
-      return {
-        workspaces: [
+      function dbDelete(storeName, key) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).delete(key);
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbClear(storeName) {
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const req = tx.objectStore(storeName).clear();
+          req.onsuccess = () => resolve();
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      // =========================================
+      // 2. WEB CRYPTO API (PBKDF2 + SHA-256)
+      // =========================================
+      function bytesToHex(bytes) {
+        return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function hexToBytes(hex) {
+        const bytes = new Uint8Array(hex.length / 2);
+        for (let i = 0; i < bytes.length; i++) {
+          bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+        }
+        return bytes;
+      }
+
+      function generateSaltHex() {
+        const salt = new Uint8Array(16);
+        crypto.getRandomValues(salt);
+        return bytesToHex(salt);
+      }
+
+      async function derivePasscodeHash(passcode, saltHex) {
+        const enc = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey(
+          'raw',
+          enc.encode(passcode),
+          { name: 'PBKDF2' },
+          false,
+          ['deriveBits']
+        );
+        const derivedBits = await crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: hexToBytes(saltHex),
+            iterations: PBKDF2_ITERATIONS,
+            hash: 'SHA-256'
+          },
+          keyMaterial,
+          256
+        );
+        return bytesToHex(new Uint8Array(derivedBits));
+      }
+
+      // =========================================
+      // 3. HELPERS & UI UTILITIES
+      // =========================================
+      function todayISO() {
+        const d = new Date();
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function formatDisplayDate(iso) {
+        if (!iso) return 'Unscheduled';
+        const d = new Date(iso + 'T00:00:00');
+        if (isNaN(d)) return iso;
+        return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function toast(msg, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const color = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-indigo-600';
+        el.className = `${color} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium fade-in`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3000);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      }
+
+      function statusBadgeClass(status) {
+        switch (status) {
+          case 'Completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          case 'In Progress': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+          case 'No Longer Relevant': return 'bg-slate-100 text-slate-600 border-slate-300';
+          case 'Cancelled': return 'bg-rose-50 text-rose-700 border-rose-200';
+          default: return 'bg-amber-50 text-amber-700 border-amber-200';
+        }
+      }
+
+      // =========================================
+      // 4. SEED DATA & DATA LOADING
+      // =========================================
+      async function seedInitialDataIfEmpty() {
+        const existingWs = await dbGetAll('workspaces');
+        if (existingWs.length > 0) return;
+
+        const today = todayISO();
+        const nowStr = new Date().toLocaleString('en-AU');
+        const nowIso = new Date().toISOString();
+
+        const seedWorkspaces = [
           {
             id: 'ws_sample_trade',
             name: 'Sample Trade Co',
             clientEmail: 'office@sampletradeco.com.au',
             driveUrl: 'https://drive.google.com',
-            createdAt: new Date().toISOString()
+            createdAt: nowIso
           },
           {
             id: 'ws_wellness_studio',
             name: 'Local Wellness Studio',
             clientEmail: 'hello@localwellness.com.au',
             driveUrl: 'https://drive.google.com',
-            createdAt: new Date().toISOString()
+            createdAt: nowIso
           }
-        ],
-        tasks: [
+        ];
+
+        const seedTasks = [
           {
-            id: 'task_1',
+            id: 'task_seed_1',
             workspaceId: 'ws_sample_trade',
             title: 'Weekly Inbox Triage & Enquiry Replies',
             description: 'Filter junk, flag urgent quotes, and send standard replies during morning focus block.',
@@ -553,10 +871,10 @@
             status: 'In Progress',
             driveUrl: 'https://drive.google.com',
             isBinned: false,
-            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+            auditLog: [`${nowStr}: Created by Management`]
           },
           {
-            id: 'task_2',
+            id: 'task_seed_2',
             workspaceId: 'ws_sample_trade',
             title: 'Follow Up Open Quotes',
             description: 'Send polite follow-up emails for quotes older than 5 business days.',
@@ -566,10 +884,10 @@
             status: 'Yet to be Done',
             driveUrl: '',
             isBinned: false,
-            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+            auditLog: [`${nowStr}: Created by Management`]
           },
           {
-            id: 'task_3',
+            id: 'task_seed_3',
             workspaceId: 'ws_sample_trade',
             title: 'Monthly Receipt & Expense Prep for Bookkeeper',
             description: 'Organise PDF receipts in the shared Google Drive folder.',
@@ -580,12 +898,12 @@
             driveUrl: 'https://drive.google.com',
             isBinned: false,
             auditLog: [
-              `${new Date().toLocaleString('en-AU')}: Created by Management`,
-              `${new Date().toLocaleString('en-AU')}: Status -> Completed (Management)`
+              `${nowStr}: Created by Management`,
+              `${nowStr}: Status -> Completed (Management)`
             ]
           },
           {
-            id: 'task_4',
+            id: 'task_seed_4',
             workspaceId: 'ws_wellness_studio',
             title: 'Client Appointment Reminders',
             description: 'Confirm next week’s bookings to minimise no-shows.',
@@ -595,865 +913,1064 @@
             status: 'Yet to be Done',
             driveUrl: '',
             isBinned: false,
-            auditLog: [`${new Date().toLocaleString('en-AU')}: Created by Management`]
+            auditLog: [`${nowStr}: Created by Management`]
           }
-        ],
-        messages: [
+        ];
+
+        const seedMessages = [
           {
-            id: 'msg_1',
+            id: 'msg_seed_1',
             workspaceId: 'ws_sample_trade',
-            body: 'Welcome to your Geelong Smart Admin Portal! Any files or invoices should be uploaded to the linked Google Drive folder.',
-            taskId: '',
+            body: 'Completed monthly receipt organisation and uploaded summary to the shared Google Drive folder.',
+            taskId: 'task_seed_3',
             author: 'Management',
-            createdAt: new Date().toISOString()
+            createdAt: nowIso
           },
           {
-            id: 'msg_2',
+            id: 'msg_seed_2',
             workspaceId: 'ws_wellness_studio',
-            body: 'We have scheduled your weekly appointment reminders for the morning focus block.',
-            taskId: 'task_4',
+            body: 'Scheduled weekly appointment reminders for the morning focus block.',
+            taskId: 'task_seed_4',
             author: 'Management',
-            createdAt: new Date().toISOString()
+            createdAt: nowIso
           }
-        ]
-      };
-    }
+        ];
 
-    function loadPreviewData() {
-      try {
-        const raw = localStorage.getItem(PREVIEW_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          workspaces = Array.isArray(parsed.workspaces) ? parsed.workspaces : [];
-          allTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
-          allMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
-          if (workspaces.length > 0) return;
-        }
-      } catch (e) {
-        console.error('Preview load error:', e);
-      }
-      const seed = getDefaultPreviewData();
-      workspaces = seed.workspaces;
-      allTasks = seed.tasks;
-      allMessages = seed.messages;
-      savePreviewData();
-    }
-
-    function savePreviewData() {
-      try {
-        localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify({
-          workspaces,
-          tasks: allTasks,
-          messages: allMessages
-        }));
-      } catch (e) {
-        console.error('Preview save error:', e);
-      }
-    }
-
-    function getRoleLabel() {
-      if (isPreviewMode || isManagement) return 'Management';
-      return currentUser?.email || 'Client';
-    }
-
-    function todayISO() {
-      const d = new Date();
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    }
-
-    // UI Helpers
-    function toast(msg, type = 'success') {
-      const container = document.getElementById('toastContainer');
-      const el = document.createElement('div');
-      const color = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-slate-800' : 'bg-indigo-600';
-      el.className = `${color} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium fade-in`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3000);
-    }
-
-    function openConfirm(title, message, onOk) {
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
-      confirmCallback = onOk;
-      document.getElementById('confirmModal').classList.remove('hidden');
-    }
-
-    function closeConfirm() {
-      document.getElementById('confirmModal').classList.add('hidden');
-      confirmCallback = null;
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    function statusBadgeClass(status) {
-      switch (status) {
-        case 'Completed': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-        case 'In Progress': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-        case 'No Longer Relevant': return 'bg-slate-100 text-slate-600 border-slate-300';
-        case 'Cancelled': return 'bg-rose-50 text-rose-700 border-rose-200';
-        default: return 'bg-amber-50 text-amber-700 border-amber-200';
-      }
-    }
-
-    // Enter Portal & Start Firestore Listeners (or Preview Mode)
-    async function enterPortal(user, preview = false) {
-      isPreviewMode = preview;
-      currentUser = user;
-      if (!currentUser && !isPreviewMode) return;
-
-      const managementEmails = ['info.biz.developer@gmail.com'];
-      isManagement = isPreviewMode || !user?.email || managementEmails.includes(user.email.toLowerCase());
-
-      document.getElementById('authScreen').classList.add('hidden');
-      document.getElementById('portalApp').classList.remove('hidden');
-      document.getElementById('previewModeBanner').classList.toggle('hidden', !isPreviewMode);
-      document.getElementById('managementWorkspaceControls').classList.toggle('hidden', !isManagement);
-
-      if (isPreviewMode) {
-        document.getElementById('loadingOverlay').classList.add('hidden');
-        loadPreviewData();
-        activeWorkspaceId = workspaces[0]?.id || '';
-        renderWorkspaceUI();
-        renderAllTabs();
-        toast('Entered Management Preview (Local Storage)', 'info');
-        return;
+        for (const w of seedWorkspaces) await dbPut('workspaces', w);
+        for (const t of seedTasks) await dbPut('tasks', t);
+        for (const m of seedMessages) await dbPut('messages', m);
       }
 
-      document.getElementById('loadingOverlay').classList.remove('hidden');
-      subscribeToData();
-    }
+      async function reloadAllFromDB() {
+        workspaces = await dbGetAll('workspaces');
+        allTasks = await dbGetAll('tasks');
+        allMessages = await dbGetAll('messages');
 
-    function cleanupListeners() {
-      if (unsubWorkspaces) unsubWorkspaces();
-      if (unsubTasks) unsubTasks();
-      if (unsubMessages) unsubMessages();
-    }
-
-    function subscribeToData() {
-      if (!currentUser) return;
-      cleanupListeners();
-
-      // 1. Workspaces
-      unsubWorkspaces = onSnapshot(wsCol(), (snap) => {
-        workspaces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (!isManagement && currentUser.email) {
-          workspaces = workspaces.filter(w => (w.clientEmail || '').toLowerCase() === currentUser.email.toLowerCase());
-        }
         workspaces.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-
-        if (workspaces.length === 0 && isManagement) {
-          // Seed a default starter workspace once
-          addDoc(wsCol(), {
-            name: 'Sample Trade Co',
-            clientEmail: 'office@sampletradeco.com.au',
-            driveUrl: '',
-            createdAt: new Date().toISOString()
-          }).catch(err => console.error('Seed workspace error:', err));
-          return;
-        }
-
         if (!activeWorkspaceId || !workspaces.some(w => w.id === activeWorkspaceId)) {
           activeWorkspaceId = workspaces[0]?.id || '';
         }
 
-        document.getElementById('loadingOverlay').classList.add('hidden');
         renderWorkspaceUI();
         renderAllTabs();
-      }, (err) => {
-        console.error('Workspaces snapshot error:', err);
-        document.getElementById('loadingOverlay').classList.add('hidden');
-        toast('Could not load workspaces.', 'error');
-      });
+      }
 
-      // 2. Tasks
-      unsubTasks = onSnapshot(tasksCol(), (snap) => {
-        allTasks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderAllTabs();
-      }, (err) => {
-        console.error('Tasks snapshot error:', err);
-        toast('Could not load tasks.', 'error');
-      });
+      function getActiveWorkspace() {
+        return workspaces.find(w => w.id === activeWorkspaceId) || null;
+      }
 
-      // 3. Messages
-      unsubMessages = onSnapshot(msgsCol(), (snap) => {
-        allMessages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      function getWorkspaceTasks() {
+        return allTasks.filter(t => t.workspaceId === activeWorkspaceId);
+      }
+
+      function getWorkspaceMessages() {
+        return allMessages
+          .filter(m => m.workspaceId === activeWorkspaceId)
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      }
+
+      // =========================================
+      // 5. RENDERING FUNCTIONS
+      // =========================================
+      function renderWorkspaceUI() {
+        const sel = document.getElementById('workspaceSelect');
+        sel.innerHTML = '';
+        workspaces.forEach(w => {
+          const opt = document.createElement('option');
+          opt.value = w.id;
+          opt.textContent = w.name || 'Unnamed Workspace';
+          if (w.id === activeWorkspaceId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+
+        document.getElementById('clientCountBadge').textContent = `Clients: ${workspaces.length}`;
+
+        const ws = getActiveWorkspace();
+        document.getElementById('activeWorkspaceLabel').textContent = ws ? `Active: ${ws.name}` : 'Active: None';
+
+        const hdrDrive = document.getElementById('headerDriveBtn');
+        if (ws && ws.driveUrl) {
+          hdrDrive.href = ws.driveUrl;
+          hdrDrive.classList.remove('hidden');
+          hdrDrive.classList.add('inline-flex');
+        } else {
+          hdrDrive.classList.add('hidden');
+          hdrDrive.classList.remove('inline-flex');
+        }
+
+        // Settings form
+        document.getElementById('setWsName').value = ws?.name || '';
+        document.getElementById('setWsEmail').value = ws?.clientEmail || '';
+        document.getElementById('setWsDrive').value = ws?.driveUrl || '';
+        const testLink = document.getElementById('settingsDriveTestLink');
+        if (ws?.driveUrl) {
+          testLink.href = ws.driveUrl;
+          testLink.classList.remove('hidden');
+        } else {
+          testLink.classList.add('hidden');
+        }
+      }
+
+      function renderAllTabs() {
+        renderTasks();
+        renderCalendar();
         renderMessages();
-      }, (err) => {
-        console.error('Messages snapshot error:', err);
-        toast('Could not load messages.', 'error');
-      });
-    }
-
-    function getActiveWorkspace() {
-      return workspaces.find(w => w.id === activeWorkspaceId) || null;
-    }
-
-    function getWorkspaceTasks() {
-      return allTasks.filter(t => t.workspaceId === activeWorkspaceId);
-    }
-
-    function getWorkspaceMessages() {
-      return allMessages
-        .filter(m => m.workspaceId === activeWorkspaceId)
-        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-    }
-
-    function renderWorkspaceUI() {
-      const sel = document.getElementById('workspaceSelect');
-      sel.innerHTML = '';
-      workspaces.forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w.id;
-        opt.textContent = w.name || 'Unnamed Workspace';
-        if (w.id === activeWorkspaceId) opt.selected = true;
-        sel.appendChild(opt);
-      });
-
-      const ws = getActiveWorkspace();
-      document.getElementById('activeWorkspaceLabel').textContent = ws ? `Active: ${ws.name}` : 'Active: None';
-
-      const hdrDrive = document.getElementById('headerDriveBtn');
-      if (ws && ws.driveUrl) {
-        hdrDrive.href = ws.driveUrl;
-        hdrDrive.classList.remove('hidden');
-        hdrDrive.classList.add('inline-flex');
-      } else {
-        hdrDrive.classList.add('hidden');
-        hdrDrive.classList.remove('inline-flex');
+        populateMessageTaskTags();
       }
 
-      // Settings form
-      document.getElementById('setWsName').value = ws?.name || '';
-      document.getElementById('setWsEmail').value = ws?.clientEmail || '';
-      document.getElementById('setWsDrive').value = ws?.driveUrl || '';
-      const testLink = document.getElementById('settingsDriveTestLink');
-      if (ws?.driveUrl) {
-        testLink.href = ws.driveUrl;
-        testLink.classList.remove('hidden');
-      } else {
-        testLink.classList.add('hidden');
-      }
-    }
+      // TAB 1: To-Do List
+      function renderTasks() {
+        const wsTasks = getWorkspaceTasks();
+        const activeTasks = wsTasks.filter(t => !t.isBinned);
+        const binnedTasks = wsTasks.filter(t => !!t.isBinned);
 
-    function renderAllTabs() {
-      renderTasks();
-      renderCalendar();
-      renderMessages();
-      populateMessageTaskTags();
-    }
+        document.getElementById('activeCount').textContent = activeTasks.length;
+        document.getElementById('binCount').textContent = binnedTasks.length;
 
-    // TAB 1: Render Tasks
-    function renderTasks() {
-      const wsTasks = getWorkspaceTasks();
-      const activeTasks = wsTasks.filter(t => !t.isBinned);
-      const binnedTasks = wsTasks.filter(t => !!t.isBinned);
+        const statusFilter = document.getElementById('filterStatus').value;
+        const cadenceFilter = document.getElementById('filterCadence').value;
+        const search = document.getElementById('filterSearch').value.trim().toLowerCase();
 
-      document.getElementById('activeCount').textContent = activeTasks.length;
-      document.getElementById('binCount').textContent = binnedTasks.length;
+        let list = showBinned ? binnedTasks : activeTasks;
+        if (statusFilter !== 'ALL') list = list.filter(t => t.status === statusFilter);
+        if (cadenceFilter !== 'ALL') list = list.filter(t => t.cadence === cadenceFilter);
+        if (search) {
+          list = list.filter(t =>
+            (t.title || '').toLowerCase().includes(search) ||
+            (t.description || '').toLowerCase().includes(search)
+          );
+        }
 
-      const statusFilter = document.getElementById('filterStatus').value;
-      const cadenceFilter = document.getElementById('filterCadence').value;
-      const search = document.getElementById('filterSearch').value.trim().toLowerCase();
+        list.sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'));
 
-      let list = showBinned ? binnedTasks : activeTasks;
-      if (statusFilter !== 'ALL') list = list.filter(t => t.status === statusFilter);
-      if (cadenceFilter !== 'ALL') list = list.filter(t => t.cadence === cadenceFilter);
-      if (search) {
-        list = list.filter(t =>
-          (t.title || '').toLowerCase().includes(search) ||
-          (t.description || '').toLowerCase().includes(search)
-        );
-      }
+        const container = document.getElementById('tasksListContainer');
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700">${showBinned ? 'The Bin is empty.' : 'No tasks match your current view.'}</p>
+              <p class="text-xs text-slate-500 mt-1">${showBinned ? 'Soft-deleted tasks appear here so you can restore or permanently remove them.' : 'Click "Add Task" to create a one-off or recurring task.'}</p>
+            </div>`;
+          return;
+        }
 
-      list.sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'));
+        container.innerHTML = '';
+        list.forEach(t => {
+          const card = document.createElement('div');
+          card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 hover:border-indigo-200 transition';
+          const lastLog = Array.isArray(t.auditLog) && t.auditLog.length > 0 ? t.auditLog[t.auditLog.length - 1] : '';
 
-      const container = document.getElementById('tasksListContainer');
-      if (list.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
-            <p class="text-sm font-semibold text-slate-700">${showBinned ? 'The Bin is empty.' : 'No tasks match your current view.'}</p>
-            <p class="text-xs text-slate-500 mt-1">${showBinned ? 'Soft-deleted tasks appear here so you can restore or permanently remove them.' : 'Click "Add Task" to create a one-off or recurring task.'}</p>
-          </div>`;
-        return;
-      }
-
-      container.innerHTML = '';
-      list.forEach(t => {
-        const card = document.createElement('div');
-        card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-4 hover:border-indigo-200 transition';
-        const lastLog = Array.isArray(t.auditLog) && t.auditLog.length > 0 ? t.auditLog[t.auditLog.length - 1] : '';
-
-        card.innerHTML = `
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="space-y-1 flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(t.title)}</span>
-                <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(t.status)}">${escapeHtml(t.status || 'Yet to be Done')}</span>
-                <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">${escapeHtml(t.cadence || 'One-Off')}</span>
+          card.innerHTML = `
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="space-y-1 flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(t.title)}</span>
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(t.status)}">${escapeHtml(t.status || 'Yet to be Done')}</span>
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">${escapeHtml(t.cadence || 'One-Off')}</span>
+                </div>
+                ${t.description ? `<p class="text-xs sm:text-sm text-slate-600">${escapeHtml(t.description)}</p>` : ''}
+                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
+                  <span>Due: <strong class="text-slate-700">${escapeHtml(t.dueDate || 'Unscheduled')}</strong></span>
+                  ${t.timeSlot ? `<span>Slot: <strong class="text-slate-700">${escapeHtml(t.timeSlot)}</strong></span>` : ''}
+                  ${lastLog ? `<span class="text-slate-400 italic truncate max-w-xs">${escapeHtml(lastLog)}</span>` : ''}
+                </div>
               </div>
-              ${t.description ? `<p class="text-xs sm:text-sm text-slate-600">${escapeHtml(t.description)}</p>` : ''}
-              <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
-                <span>Due: <strong class="text-slate-700">${escapeHtml(t.dueDate || 'Unscheduled')}</strong></span>
-                ${t.timeSlot ? `<span>Slot: <strong class="text-slate-700">${escapeHtml(t.timeSlot)}</strong></span>` : ''}
-                ${lastLog ? `<span class="text-slate-400 italic truncate max-w-xs">${escapeHtml(lastLog)}</span>` : ''}
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                ${t.driveUrl ? `<a href="${escapeHtml(t.driveUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold hover:bg-indigo-100 transition">Drive Link</a>` : ''}
+                ${!showBinned ? `
+                  <select data-id="${t.id}" class="quick-status-sel rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <option value="Yet to be Done" ${t.status === 'Yet to be Done' ? 'selected' : ''}>Yet to be Done</option>
+                    <option value="In Progress" ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                    <option value="Completed" ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                    <option value="No Longer Relevant" ${t.status === 'No Longer Relevant' ? 'selected' : ''}>No Longer Relevant</option>
+                    <option value="Cancelled" ${t.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                  </select>
+                  <button data-id="${t.id}" class="edit-task-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Edit</button>
+                  <button data-id="${t.id}" class="bin-task-btn px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">Bin</button>
+                ` : `
+                  <button data-id="${t.id}" class="restore-task-btn px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">Restore</button>
+                  <button data-id="${t.id}" class="perm-del-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Delete Forever</button>
+                `}
               </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              ${t.driveUrl ? `<a href="${escapeHtml(t.driveUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold hover:bg-indigo-100 transition">Drive Link</a>` : ''}
-              ${!showBinned ? `
-                <select data-id="${t.id}" class="quick-status-sel rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  <option value="Yet to be Done" ${t.status === 'Yet to be Done' ? 'selected' : ''}>Yet to be Done</option>
-                  <option value="In Progress" ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
-                  <option value="Completed" ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
-                  <option value="No Longer Relevant" ${t.status === 'No Longer Relevant' ? 'selected' : ''}>No Longer Relevant</option>
-                  <option value="Cancelled" ${t.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
-                </select>
-                <button data-id="${t.id}" class="edit-task-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">Edit</button>
-                <button data-id="${t.id}" class="bin-task-btn px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">Bin</button>
-              ` : `
-                <button data-id="${t.id}" class="restore-task-btn px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">Restore</button>
-                <button data-id="${t.id}" class="perm-del-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">Delete Forever</button>
-              `}
-            </div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
+          `;
+          container.appendChild(card);
+        });
 
-      // Bind card actions
-      container.querySelectorAll('.quick-status-sel').forEach(sel => {
-        sel.addEventListener('change', async (e) => {
-          const id = e.target.dataset.id;
-          const newStatus = e.target.value;
-          const task = allTasks.find(x => x.id === id);
-          if (!task) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Status -> ${newStatus} (${getRoleLabel()})`];
-          if (isPreviewMode) {
+        // Bind card actions
+        container.querySelectorAll('.quick-status-sel').forEach(sel => {
+          sel.addEventListener('change', async (e) => {
+            const id = e.target.dataset.id;
+            const newStatus = e.target.value;
+            const task = allTasks.find(x => x.id === id);
+            if (!task) return;
             task.status = newStatus;
-            task.auditLog = log;
-            savePreviewData();
+            task.auditLog = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Status -> ${newStatus} (Management)`];
+            await dbPut('tasks', task);
             renderAllTabs();
             toast(`Status updated to ${newStatus}`);
-            return;
-          }
-          if (!currentUser) return;
-          try {
-            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { status: newStatus, auditLog: log });
-            toast(`Status updated to ${newStatus}`);
-          } catch (err) {
-            console.error(err);
-            toast('Failed to update status.', 'error');
-          }
-        });
-      });
-
-      container.querySelectorAll('.edit-task-btn').forEach(btn => {
-        btn.addEventListener('click', () => openTaskModal(allTasks.find(x => x.id === btn.dataset.id)));
-      });
-
-      container.querySelectorAll('.bin-task-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.id;
-          const task = allTasks.find(x => x.id === id);
-          if (!task) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Moved to Bin (${getRoleLabel()})`];
-          if (isPreviewMode) {
-            task.isBinned = true;
-            task.auditLog = log;
-            savePreviewData();
-            renderAllTabs();
-            toast('Task moved to Bin.', 'info');
-            return;
-          }
-          if (!currentUser) return;
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: true, auditLog: log });
-          toast('Task moved to Bin.', 'info');
-        });
-      });
-
-      container.querySelectorAll('.restore-task-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.id;
-          const task = allTasks.find(x => x.id === id);
-          if (!task) return;
-          const log = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Restored from Bin (${getRoleLabel()})`];
-          if (isPreviewMode) {
-            task.isBinned = false;
-            task.auditLog = log;
-            savePreviewData();
-            renderAllTabs();
-            toast('Task restored!');
-            return;
-          }
-          if (!currentUser) return;
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), { isBinned: false, auditLog: log });
-          toast('Task restored!');
-        });
-      });
-
-      container.querySelectorAll('.perm-del-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = btn.dataset.id;
-          openConfirm('Delete Task Permanently?', 'This cannot be undone and will remove the task and its action log forever.', async () => {
-            if (isPreviewMode) {
-              allTasks = allTasks.filter(t => t.id !== id);
-              savePreviewData();
-              renderAllTabs();
-              toast('Task permanently deleted.', 'info');
-              return;
-            }
-            try {
-              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id));
-              toast('Task permanently deleted.', 'info');
-            } catch (err) {
-              console.error(err);
-              toast('Could not delete task.', 'error');
-            }
           });
         });
-      });
-    }
 
-    // TAB 2: Render Calendar & Recurring Projection
-    function projectTasksForMonth(year, month) {
-      const events = [];
-      const activeTasks = getWorkspaceTasks().filter(t => !t.isBinned && t.dueDate);
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-      activeTasks.forEach(t => {
-        const start = new Date(t.dueDate + 'T00:00:00');
-        if (isNaN(start)) return;
-
-        for (let d = 1; d <= daysInMonth; d++) {
-          const cur = new Date(year, month, d);
-          if (cur < start) continue;
-
-          const diffDays = Math.round((cur - start) / (1000 * 60 * 60 * 24));
-          let match = false;
-          if (t.cadence === 'One-Off') match = diffDays === 0;
-          else if (t.cadence === 'Daily') match = true;
-          else if (t.cadence === 'Weekly') match = diffDays % 7 === 0;
-          else if (t.cadence === 'Fortnightly') match = diffDays % 14 === 0;
-          else if (t.cadence === 'Monthly') match = cur.getDate() === start.getDate();
-
-          if (match) {
-            events.push({ day: d, date: cur, task: t });
-          }
-        }
-      });
-
-      events.sort((a, b) => a.day - b.day);
-      return events;
-    }
-
-    function renderCalendar() {
-      const year = calendarDate.getFullYear();
-      const month = calendarDate.getMonth();
-      document.getElementById('calendarMonthLabel').textContent = calendarDate.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
-
-      const firstDay = new Date(year, month, 1).getDay();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const events = projectTasksForMonth(year, month);
-
-      const grid = document.getElementById('calendarGrid');
-      grid.innerHTML = '';
-
-      for (let i = 0; i < firstDay; i++) {
-        const empty = document.createElement('div');
-        empty.className = 'min-h-[76px] rounded-xl bg-slate-50/50';
-        grid.appendChild(empty);
-      }
-
-      const today = new Date();
-      for (let d = 1; d <= daysInMonth; d++) {
-        const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
-        const dayEvents = events.filter(e => e.day === d);
-
-        const cell = document.createElement('div');
-        cell.className = `min-h-[76px] rounded-xl border p-1.5 flex flex-col gap-1 ${isToday ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-100 bg-white'}`;
-        cell.innerHTML = `<span class="text-[11px] font-bold ${isToday ? 'text-indigo-700' : 'text-slate-600'}">${d}</span>`;
-
-        dayEvents.slice(0, 3).forEach(ev => {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.className = `w-full text-left text-[10px] font-medium px-1.5 py-0.5 rounded truncate border ${statusBadgeClass(ev.task.status)}`;
-          pill.textContent = ev.task.title;
-          pill.title = `${ev.task.title}${ev.task.timeSlot ? ' (' + ev.task.timeSlot + ')' : ''}`;
-          pill.addEventListener('click', () => openTaskModal(ev.task));
-          cell.appendChild(pill);
+        container.querySelectorAll('.edit-task-btn').forEach(btn => {
+          btn.addEventListener('click', () => openTaskModal(allTasks.find(x => x.id === btn.dataset.id)));
         });
-        if (dayEvents.length > 3) {
-          const more = document.createElement('span');
-          more.className = 'text-[9px] font-semibold text-slate-400 px-1';
-          more.textContent = `+${dayEvents.length - 3} more`;
-          cell.appendChild(more);
+
+        container.querySelectorAll('.bin-task-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.id;
+            const task = allTasks.find(x => x.id === id);
+            if (!task) return;
+            task.isBinned = true;
+            task.auditLog = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Moved to Bin (Management)`];
+            await dbPut('tasks', task);
+            renderAllTabs();
+            toast('Task moved to Bin.', 'info');
+          });
+        });
+
+        container.querySelectorAll('.restore-task-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.id;
+            const task = allTasks.find(x => x.id === id);
+            if (!task) return;
+            task.isBinned = false;
+            task.auditLog = [...(task.auditLog || []), `${new Date().toLocaleString('en-AU')}: Restored from Bin (Management)`];
+            await dbPut('tasks', task);
+            renderAllTabs();
+            toast('Task restored!');
+          });
+        });
+
+        container.querySelectorAll('.perm-del-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            openConfirm('Delete Task Permanently?', 'This cannot be undone and will remove the task and its action log forever.', async () => {
+              await dbDelete('tasks', id);
+              allTasks = allTasks.filter(t => t.id !== id);
+              renderAllTabs();
+              toast('Task permanently deleted.', 'info');
+            });
+          });
+        });
+      }
+
+      // TAB 2: Calendar & Recurring Projection
+      function projectTasksForMonth(year, month) {
+        const events = [];
+        const activeTasks = getWorkspaceTasks().filter(t => !t.isBinned && t.dueDate);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        activeTasks.forEach(t => {
+          const start = new Date(t.dueDate + 'T00:00:00');
+          if (isNaN(start)) return;
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const cur = new Date(year, month, d);
+            if (cur < start) continue;
+
+            const diffDays = Math.round((cur - start) / (1000 * 60 * 60 * 24));
+            let match = false;
+            if (t.cadence === 'One-Off') match = diffDays === 0;
+            else if (t.cadence === 'Daily') match = true;
+            else if (t.cadence === 'Weekly') match = diffDays % 7 === 0;
+            else if (t.cadence === 'Fortnightly') match = diffDays % 14 === 0;
+            else if (t.cadence === 'Monthly') match = cur.getDate() === start.getDate();
+
+            if (match) {
+              events.push({ day: d, date: cur, task: t });
+            }
+          }
+        });
+
+        events.sort((a, b) => a.day - b.day);
+        return events;
+      }
+
+      function renderCalendar() {
+        const year = calendarDate.getFullYear();
+        const month = calendarDate.getMonth();
+        document.getElementById('calendarMonthLabel').textContent = calendarDate.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const events = projectTasksForMonth(year, month);
+
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+
+        for (let i = 0; i < firstDay; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'min-h-[76px] rounded-xl bg-slate-50/50';
+          grid.appendChild(empty);
         }
-        grid.appendChild(cell);
+
+        const today = new Date();
+        for (let d = 1; d <= daysInMonth; d++) {
+          const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+          const dayEvents = events.filter(e => e.day === d);
+
+          const cell = document.createElement('div');
+          cell.className = `min-h-[76px] rounded-xl border p-1.5 flex flex-col gap-1 ${isToday ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-100 bg-white'}`;
+          cell.innerHTML = `<span class="text-[11px] font-bold ${isToday ? 'text-indigo-700' : 'text-slate-600'}">${d}</span>`;
+
+          dayEvents.slice(0, 3).forEach(ev => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `w-full text-left text-[10px] font-medium px-1.5 py-0.5 rounded truncate border ${statusBadgeClass(ev.task.status)}`;
+            pill.textContent = ev.task.title;
+            pill.title = `${ev.task.title}${ev.task.timeSlot ? ' (' + ev.task.timeSlot + ')' : ''}`;
+            pill.addEventListener('click', () => openTaskModal(ev.task));
+            cell.appendChild(pill);
+          });
+          if (dayEvents.length > 3) {
+            const more = document.createElement('span');
+            more.className = 'text-[9px] font-semibold text-slate-400 px-1';
+            more.textContent = `+${dayEvents.length - 3} more`;
+            cell.appendChild(more);
+          }
+          grid.appendChild(cell);
+        }
+
+        const agenda = document.getElementById('agendaList');
+        if (events.length === 0) {
+          agenda.innerHTML = '<p class="text-xs text-slate-500 italic py-4 text-center">No scheduled tasks this month.</p>';
+          return;
+        }
+        agenda.innerHTML = '';
+        events.slice(0, 30).forEach(ev => {
+          const item = document.createElement('div');
+          item.className = 'p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50';
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(ev.task.title)}</span>
+              <span class="text-[10px] font-semibold text-indigo-700 shrink-0">${ev.day} ${calendarDate.toLocaleDateString('en-AU', { month: 'short' })}</span>
+            </div>
+            <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-500">
+              <span class="px-1.5 py-0.5 rounded border ${statusBadgeClass(ev.task.status)}">${escapeHtml(ev.task.status)}</span>
+              <span>${escapeHtml(ev.task.cadence)}</span>
+              ${ev.task.timeSlot ? `<span>&bull; ${escapeHtml(ev.task.timeSlot)}</span>` : ''}
+            </div>
+          `;
+          item.addEventListener('click', () => openTaskModal(ev.task));
+          agenda.appendChild(item);
+        });
       }
 
-      // Agenda List
-      const agenda = document.getElementById('agendaList');
-      if (events.length === 0) {
-        agenda.innerHTML = '<p class="text-xs text-slate-500 italic py-4 text-center">No scheduled tasks this month.</p>';
-        return;
+      // TAB 3: Message Board
+      function populateMessageTaskTags() {
+        const sel = document.getElementById('msgTaskTag');
+        const current = sel.value;
+        sel.innerHTML = '<option value="">General Update</option>';
+        getWorkspaceTasks().filter(t => !t.isBinned).forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = t.title;
+          if (opt.value === current) opt.selected = true;
+          sel.appendChild(opt);
+        });
       }
-      agenda.innerHTML = '';
-      events.slice(0, 30).forEach(ev => {
-        const item = document.createElement('div');
-        item.className = 'p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50';
-        item.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(ev.task.title)}</span>
-            <span class="text-[10px] font-semibold text-indigo-700 shrink-0">${ev.day} ${calendarDate.toLocaleDateString('en-AU', { month: 'short' })}</span>
-          </div>
-          <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-500">
-            <span class="px-1.5 py-0.5 rounded border ${statusBadgeClass(ev.task.status)}">${escapeHtml(ev.task.status)}</span>
-            <span>${escapeHtml(ev.task.cadence)}</span>
-            ${ev.task.timeSlot ? `<span>&bull; ${escapeHtml(ev.task.timeSlot)}</span>` : ''}
-          </div>
-        `;
-        item.addEventListener('click', () => openTaskModal(ev.task));
-        agenda.appendChild(item);
-      });
-    }
 
-    // TAB 3: Message Board
-    function populateMessageTaskTags() {
-      const sel = document.getElementById('msgTaskTag');
-      const current = sel.value;
-      sel.innerHTML = '<option value="">General Update</option>';
-      getWorkspaceTasks().filter(t => !t.isBinned).forEach(t => {
-        const opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = t.title;
-        if (opt.value === current) opt.selected = true;
-        sel.appendChild(opt);
-      });
-    }
-
-    function renderMessages() {
-      const list = getWorkspaceMessages();
-      const container = document.getElementById('messagesList');
-      if (list.length === 0) {
-        container.innerHTML = '<p class="text-xs text-slate-500 text-center py-6 italic">No messages yet. Post an update above to start the conversation.</p>';
-        return;
-      }
-      container.innerHTML = list.map(m => {
-        const taggedTask = m.taskId ? allTasks.find(t => t.id === m.taskId) : null;
-        return `
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+      function renderMessages() {
+        const list = getWorkspaceMessages();
+        const container = document.getElementById('messagesList');
+        if (list.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-500 text-center py-6 italic">No notes yet. Post an update above to log progress for this client.</p>';
+          return;
+        }
+        container.innerHTML = '';
+        list.forEach(m => {
+          const taggedTask = m.taskId ? allTasks.find(t => t.id === m.taskId) : null;
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-xl bg-slate-50 border border-slate-200';
+          card.innerHTML = `
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
               <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-slate-900">${escapeHtml(m.author || 'Team')}</span>
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(m.author || 'Management')}</span>
                 ${taggedTask ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Task: ${escapeHtml(taggedTask.title)}</span>` : ''}
               </div>
-              <span class="text-[11px] text-slate-400">${m.createdAt ? new Date(m.createdAt).toLocaleString('en-AU') : ''}</span>
+              <div class="flex items-center gap-3">
+                <span class="text-[11px] text-slate-400">${m.createdAt ? new Date(m.createdAt).toLocaleString('en-AU') : ''}</span>
+                <button type="button" data-id="${m.id}" class="del-msg-btn text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition">Delete</button>
+              </div>
             </div>
             <p class="text-sm text-slate-700 whitespace-pre-line">${escapeHtml(m.body)}</p>
+          `;
+          container.appendChild(card);
+        });
+
+        container.querySelectorAll('.del-msg-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            openConfirm('Delete Note?', 'Remove this note from the client message board?', async () => {
+              await dbDelete('messages', id);
+              allMessages = allMessages.filter(x => x.id !== id);
+              renderMessages();
+              toast('Note deleted.', 'info');
+            });
+          });
+        });
+      }
+
+      // =========================================
+      // 6. CLIENT SNAPSHOT (EMAIL & PDF REPORT)
+      // =========================================
+      function buildSnapshotData() {
+        const ws = getActiveWorkspace();
+        if (!ws) return null;
+        const activeTasks = getWorkspaceTasks().filter(t => !t.isBinned);
+        const completed = activeTasks.filter(t => t.status === 'Completed');
+        const inProgress = activeTasks.filter(t => t.status === 'In Progress');
+        const upcoming = activeTasks.filter(t => t.status === 'Yet to be Done');
+        const other = activeTasks.filter(t => t.status === 'No Longer Relevant' || t.status === 'Cancelled');
+        const notes = getWorkspaceMessages().slice(0, 5);
+        const dateStr = new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+        return { ws, activeTasks, completed, inProgress, upcoming, other, notes, dateStr };
+      }
+
+      function formatTaskLine(t) {
+        const parts = [t.title];
+        const meta = [];
+        if (t.cadence) meta.push(t.cadence);
+        if (t.dueDate) meta.push(`Due: ${formatDisplayDate(t.dueDate)}`);
+        if (t.timeSlot) meta.push(t.timeSlot);
+        return `• ${parts.join('')} (${meta.join(' | ')})`;
+      }
+
+      function openSnapshotModal() {
+        const data = buildSnapshotData();
+        if (!data) {
+          toast('Create or select a client workspace first.', 'error');
+          return;
+        }
+        const { ws, completed, inProgress, upcoming, notes, dateStr } = data;
+
+        document.getElementById('snapshotClientSubtitle').textContent = `${ws.name}${ws.clientEmail ? ' • ' + ws.clientEmail : ''}`;
+        document.getElementById('snapshotEmailSubject').value = `Admin Progress Update — ${ws.name} (${dateStr})`;
+
+        const lines = [];
+        lines.push(`Hi ${ws.name} Team,`);
+        lines.push('');
+        lines.push(`Here is your latest Geelong Smart Admin progress snapshot as of ${dateStr}:`);
+        lines.push('');
+
+        lines.push('COMPLETED TASKS:');
+        if (completed.length > 0) completed.forEach(t => lines.push(formatTaskLine(t)));
+        else lines.push('• None logged in this cycle.');
+        lines.push('');
+
+        lines.push('IN PROGRESS:');
+        if (inProgress.length > 0) inProgress.forEach(t => lines.push(formatTaskLine(t)));
+        else lines.push('• None currently in progress.');
+        lines.push('');
+
+        lines.push('UPCOMING / SCHEDULED TASKS:');
+        if (upcoming.length > 0) upcoming.forEach(t => lines.push(formatTaskLine(t)));
+        else lines.push('• No upcoming tasks scheduled.');
+        lines.push('');
+
+        if (notes.length > 0) {
+          lines.push('RECENT UPDATES & NOTES:');
+          notes.forEach(n => {
+            const d = n.createdAt ? new Date(n.createdAt).toLocaleDateString('en-AU') : '';
+            lines.push(`• [${d}] ${n.body}`);
+          });
+          lines.push('');
+        }
+
+        if (ws.driveUrl) {
+          lines.push(`Shared Google Drive Folder: ${ws.driveUrl}`);
+          lines.push('');
+        }
+
+        lines.push('Kind regards,');
+        lines.push('Geelong Smart Admin');
+        lines.push('Scheduled Focus Blocks: Mon–Fri, 8:30 AM – 5:30 PM (no live reception or 24/7 inbox monitoring)');
+        lines.push('0437 179 359 | info.biz.developer@gmail.com | geelongsmartadmin.com');
+
+        document.getElementById('snapshotEmailBody').value = lines.join('\n');
+        document.getElementById('snapshotModal').classList.remove('hidden');
+      }
+
+      function populateAndPrintReport() {
+        const data = buildSnapshotData();
+        if (!data) return;
+        const { ws, activeTasks, completed, inProgress, upcoming, notes, dateStr } = data;
+
+        const rowsHtml = activeTasks
+          .slice()
+          .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31'))
+          .map(t => `
+            <tr class="border-b border-slate-200">
+              <td class="py-2 pr-3 font-semibold text-slate-900">
+                ${escapeHtml(t.title)}
+                ${t.description ? `<div class="text-[10px] font-normal text-slate-500 mt-0.5">${escapeHtml(t.description)}</div>` : ''}
+              </td>
+              <td class="py-2 pr-3 whitespace-nowrap">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border print-color ${statusBadgeClass(t.status)}">${escapeHtml(t.status)}</span>
+              </td>
+              <td class="py-2 pr-3 whitespace-nowrap text-slate-700">${escapeHtml(t.cadence || 'One-Off')}</td>
+              <td class="py-2 pr-3 whitespace-nowrap text-slate-700">${escapeHtml(formatDisplayDate(t.dueDate))}</td>
+              <td class="py-2 whitespace-nowrap text-slate-600">${escapeHtml(t.timeSlot || '—')}</td>
+            </tr>
+          `).join('');
+
+        const notesHtml = notes.length > 0
+          ? notes.map(n => `
+              <li class="py-1.5 border-b border-slate-100 last:border-0">
+                <span class="font-semibold text-slate-700">${n.createdAt ? new Date(n.createdAt).toLocaleDateString('en-AU') : ''}:</span>
+                <span class="text-slate-600">${escapeHtml(n.body)}</span>
+              </li>`).join('')
+          : '<li class="text-slate-400 italic">No recent notes recorded.</li>';
+
+        const reportEl = document.getElementById('printReport');
+        reportEl.innerHTML = `
+          <div class="pb-4 mb-5 border-b-2 border-indigo-600 flex items-start justify-between">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Geelong Smart Admin</h1>
+              <p class="text-sm font-semibold text-indigo-700">Client Progress Report</p>
+              <p class="text-[10px] text-slate-500 mt-0.5">Partner branch of Geelong Design Studio</p>
+            </div>
+            <div class="text-right text-[10px] text-slate-600">
+              <p class="font-bold text-slate-900 text-xs">${escapeHtml(ws.name)}</p>
+              ${ws.clientEmail ? `<p>${escapeHtml(ws.clientEmail)}</p>` : ''}
+              <p class="mt-1">Report Date: <strong>${escapeHtml(dateStr)}</strong></p>
+            </div>
+          </div>
+
+          <!-- KPI Summary -->
+          <div class="grid grid-cols-3 gap-3 mb-5 print-avoid-break">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 print-color">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Completed</p>
+              <p class="text-2xl font-extrabold text-emerald-900 mt-0.5">${completed.length}</p>
+            </div>
+            <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 print-color">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">In Progress</p>
+              <p class="text-2xl font-extrabold text-indigo-900 mt-0.5">${inProgress.length}</p>
+            </div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 print-color">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-amber-700">Upcoming / Scheduled</p>
+              <p class="text-2xl font-extrabold text-amber-900 mt-0.5">${upcoming.length}</p>
+            </div>
+          </div>
+
+          <!-- Active Tasks Table -->
+          <div class="mb-5">
+            <h2 class="text-sm font-bold text-slate-900 mb-2">Active Tasks &amp; Schedule</h2>
+            ${activeTasks.length > 0 ? `
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="border-b-2 border-slate-300 text-[10px] uppercase tracking-wider text-slate-500">
+                    <th class="pb-1.5 pr-3">Task</th>
+                    <th class="pb-1.5 pr-3">Status</th>
+                    <th class="pb-1.5 pr-3">Cadence</th>
+                    <th class="pb-1.5 pr-3">Due / Start</th>
+                    <th class="pb-1.5">Time Slot</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            ` : '<p class="text-xs text-slate-500 italic">No active tasks currently recorded.</p>'}
+          </div>
+
+          <!-- Recent Updates -->
+          <div class="mb-5 print-avoid-break">
+            <h2 class="text-sm font-bold text-slate-900 mb-1.5">Recent Updates &amp; Notes</h2>
+            <ul class="text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3 print-color">${notesHtml}</ul>
+          </div>
+
+          ${ws.driveUrl ? `
+            <div class="mb-5 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] print-color print-avoid-break">
+              <strong class="text-indigo-900">Shared Google Drive Folder:</strong>
+              <span class="text-indigo-800 ml-1">${escapeHtml(ws.driveUrl)}</span>
+            </div>
+          ` : ''}
+
+          <!-- Contact Footer -->
+          <div class="pt-3 mt-6 border-t border-slate-300 flex items-center justify-between text-[10px] text-slate-600 print-avoid-break">
+            <div class="font-semibold text-slate-800">
+              Geelong Smart Admin | 0437 179 359 | info.biz.developer@gmail.com | geelongsmartadmin.com
+            </div>
+            <div>Mon–Fri, 8:30 AM – 5:30 PM focus blocks</div>
           </div>
         `;
-      }).join('');
-    }
 
-    // Task Modal Controls
-    function openTaskModal(task = null) {
-      document.getElementById('taskModalTitle').textContent = task ? 'Edit Task' : 'New Task';
-      document.getElementById('taskIdInput').value = task?.id || '';
-      document.getElementById('taskTitleInput').value = task?.title || '';
-      document.getElementById('taskDescInput').value = task?.description || '';
-      document.getElementById('taskDateInput').value = task?.dueDate || todayISO();
-      document.getElementById('taskTimeSlotInput').value = task?.timeSlot || '';
-      document.getElementById('taskCadenceInput').value = task?.cadence || 'One-Off';
-      document.getElementById('taskStatusInput').value = task?.status || 'Yet to be Done';
-      document.getElementById('taskDriveInput').value = task?.driveUrl || '';
-
-      const auditBox = document.getElementById('taskAuditPreview');
-      const auditList = document.getElementById('taskAuditList');
-      if (task && Array.isArray(task.auditLog) && task.auditLog.length > 0) {
-        auditBox.classList.remove('hidden');
-        auditList.innerHTML = task.auditLog.slice().reverse().map(l => `<li>&bull; ${escapeHtml(l)}</li>`).join('');
-      } else {
-        auditBox.classList.add('hidden');
+        window.print();
       }
 
-      document.getElementById('taskModal').classList.remove('hidden');
-    }
+      // =========================================
+      // 7. MODALS & AUTH FLOW
+      // =========================================
+      function openTaskModal(task = null) {
+        document.getElementById('taskModalTitle').textContent = task ? 'Edit Task' : 'New Task';
+        document.getElementById('taskIdInput').value = task?.id || '';
+        document.getElementById('taskTitleInput').value = task?.title || '';
+        document.getElementById('taskDescInput').value = task?.description || '';
+        document.getElementById('taskDateInput').value = task?.dueDate || todayISO();
+        document.getElementById('taskTimeSlotInput').value = task?.timeSlot || '';
+        document.getElementById('taskCadenceInput').value = task?.cadence || 'One-Off';
+        document.getElementById('taskStatusInput').value = task?.status || 'Yet to be Done';
+        document.getElementById('taskDriveInput').value = task?.driveUrl || '';
 
-    function closeTaskModal() {
-      document.getElementById('taskModal').classList.add('hidden');
-    }
+        const auditBox = document.getElementById('taskAuditPreview');
+        const auditList = document.getElementById('taskAuditList');
+        if (task && Array.isArray(task.auditLog) && task.auditLog.length > 0) {
+          auditBox.classList.remove('hidden');
+          auditList.innerHTML = task.auditLog.slice().reverse().map(l => `<li>&bull; ${escapeHtml(l)}</li>`).join('');
+        } else {
+          auditBox.classList.add('hidden');
+        }
 
-    // Event Listeners
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim();
-      const pass = document.getElementById('loginPassword').value;
-      const errBox = document.getElementById('authError');
-      errBox.classList.add('hidden');
-      if (!firebaseReady || !auth) {
-        errBox.textContent = 'Firebase is not configured yet. Please use "Enter Management Preview" below to explore the portal.';
-        errBox.classList.remove('hidden');
-        return;
+        document.getElementById('taskModal').classList.remove('hidden');
       }
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, pass);
-        enterPortal(cred.user, false);
-      } catch (err) {
-        errBox.textContent = (err.message || 'Sign in failed.') + ' You can also click "Enter Management Preview" below.';
-        errBox.classList.remove('hidden');
+
+      function closeTaskModal() {
+        document.getElementById('taskModal').classList.add('hidden');
       }
-    });
 
-    // Immediate, reliable Management Preview (no Firebase required)
-    document.getElementById('guestDemoBtn').addEventListener('click', () => {
-      enterPortal({ email: 'management@geelongsmartadmin.com' }, true);
-    });
-
-    async function handleSignOut() {
-      cleanupListeners();
-      if (!isPreviewMode && auth) {
-        try { await signOut(auth); } catch (e) { console.error(e); }
+      async function unlockPortal() {
+        isUnlocked = true;
+        await seedInitialDataIfEmpty();
+        await reloadAllFromDB();
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('portalApp').classList.remove('hidden');
       }
-      currentUser = null;
-      isPreviewMode = false;
-      document.getElementById('portalApp').classList.add('hidden');
-      document.getElementById('previewModeBanner').classList.add('hidden');
-      document.getElementById('authScreen').classList.remove('hidden');
-    }
 
-    document.getElementById('signOutBtn').addEventListener('click', handleSignOut);
-    document.getElementById('previewSignOutBtn').addEventListener('click', handleSignOut);
-
-    // Tab Navigation
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => {
-          b.className = b === btn
-            ? 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition'
-            : 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition';
-        });
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-        document.getElementById(`tab-${tab}`).classList.remove('hidden');
-      });
-    });
-
-    // Workspace Switcher & Creation
-    document.getElementById('workspaceSelect').addEventListener('change', (e) => {
-      activeWorkspaceId = e.target.value;
-      renderWorkspaceUI();
-      renderAllTabs();
-    });
-
-    document.getElementById('newWorkspaceBtn').addEventListener('click', () => {
-      document.getElementById('workspaceForm').reset();
-      document.getElementById('workspaceModal').classList.remove('hidden');
-    });
-    document.getElementById('closeWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
-    document.getElementById('cancelWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
-
-    document.getElementById('workspaceForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('wsNameInput').value.trim();
-      const clientEmail = document.getElementById('wsEmailInput').value.trim();
-      const driveUrl = document.getElementById('wsDriveInput').value.trim();
-      if (isPreviewMode) {
-        const newWs = { id: 'ws_' + Date.now(), name, clientEmail, driveUrl, createdAt: new Date().toISOString() };
-        workspaces.push(newWs);
-        activeWorkspaceId = newWs.id;
-        savePreviewData();
-        renderWorkspaceUI();
-        renderAllTabs();
-        document.getElementById('workspaceModal').classList.add('hidden');
-        toast(`Workspace "${name}" created!`);
-        return;
+      function lockPortal() {
+        isUnlocked = false;
+        document.getElementById('portalApp').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('setupPasscodeForm').classList.add('hidden');
+        document.getElementById('unlockPasscodeForm').classList.remove('hidden');
+        document.getElementById('unlockPasscode').value = '';
+        document.getElementById('unlockError').classList.add('hidden');
       }
-      if (!currentUser) return;
-      try {
-        const ref = await addDoc(wsCol(), { name, clientEmail, driveUrl, createdAt: new Date().toISOString() });
-        activeWorkspaceId = ref.id;
-        document.getElementById('workspaceModal').classList.add('hidden');
-        toast(`Workspace "${name}" created!`);
-      } catch (err) {
-        console.error(err);
-        toast('Could not create workspace.', 'error');
-      }
-    });
 
-    // Task Filters
-    document.getElementById('filterActiveBtn').addEventListener('click', () => {
-      showBinned = false;
-      document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
-      document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
-      renderTasks();
-    });
-    document.getElementById('filterBinBtn').addEventListener('click', () => {
-      showBinned = true;
-      document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
-      document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
-      renderTasks();
-    });
-    document.getElementById('filterStatus').addEventListener('change', renderTasks);
-    document.getElementById('filterCadence').addEventListener('change', renderTasks);
-    document.getElementById('filterSearch').addEventListener('input', renderTasks);
+      // =========================================
+      // 8. EVENT LISTENERS
+      // =========================================
+      function bindEvents() {
+        // First-Run Setup Passcode
+        document.getElementById('setupPasscodeForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pass = document.getElementById('setupPasscode').value;
+          const confirmPass = document.getElementById('setupPasscodeConfirm').value;
+          const errEl = document.getElementById('setupError');
+          errEl.classList.add('hidden');
 
-    // Task Modal
-    document.getElementById('openNewTaskBtn').addEventListener('click', () => openTaskModal(null));
-    document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
-    document.getElementById('cancelTaskModalBtn').addEventListener('click', closeTaskModal);
-
-    document.getElementById('taskForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!activeWorkspaceId) return;
-      const id = document.getElementById('taskIdInput').value;
-      const payload = {
-        workspaceId: activeWorkspaceId,
-        title: document.getElementById('taskTitleInput').value.trim(),
-        description: document.getElementById('taskDescInput').value.trim(),
-        dueDate: document.getElementById('taskDateInput').value,
-        timeSlot: document.getElementById('taskTimeSlotInput').value.trim(),
-        cadence: document.getElementById('taskCadenceInput').value,
-        status: document.getElementById('taskStatusInput').value,
-        driveUrl: document.getElementById('taskDriveInput').value.trim(),
-        isBinned: false
-      };
-
-      const stamp = new Date().toLocaleString('en-AU');
-      if (isPreviewMode) {
-        if (id) {
-          const existing = allTasks.find(t => t.id === id);
-          if (existing) {
-            Object.assign(existing, payload, {
-              auditLog: [...(existing.auditLog || []), `${stamp}: Updated task (${payload.status}) — ${getRoleLabel()}`]
-            });
+          if (pass.length < 6) {
+            errEl.textContent = 'Passcode must be at least 6 characters.';
+            errEl.classList.remove('hidden');
+            return;
           }
-          toast('Task updated!');
-        } else {
-          payload.id = 'task_' + Date.now();
-          payload.auditLog = [`${stamp}: Created task — ${getRoleLabel()}`];
-          allTasks.push(payload);
-          toast('Task added!');
+          if (pass !== confirmPass) {
+            errEl.textContent = 'Passcodes do not match.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          try {
+            const salt = generateSaltHex();
+            const hash = await derivePasscodeHash(pass, salt);
+            await dbPut('meta', { key: 'auth_config', salt, hash, createdAt: new Date().toISOString() });
+            await unlockPortal();
+            toast('Management passcode created and vault unlocked!');
+          } catch (err) {
+            console.error(err);
+            errEl.textContent = 'Could not save passcode. Please ensure Web Crypto & IndexedDB are enabled.';
+            errEl.classList.remove('hidden');
+          }
+        });
+
+        // Unlock Existing Passcode
+        document.getElementById('unlockPasscodeForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pass = document.getElementById('unlockPasscode').value;
+          const errEl = document.getElementById('unlockError');
+          errEl.classList.add('hidden');
+
+          try {
+            const config = await dbGet('meta', 'auth_config');
+            if (!config || !config.salt || !config.hash) {
+              errEl.textContent = 'Vault configuration missing. Please reset local vault.';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            const derived = await derivePasscodeHash(pass, config.salt);
+            if (derived !== config.hash) {
+              errEl.textContent = 'Incorrect passcode. Please try again.';
+              errEl.classList.remove('hidden');
+              return;
+            }
+            await unlockPortal();
+            toast('Portal unlocked.', 'info');
+          } catch (err) {
+            console.error(err);
+            errEl.textContent = 'Error verifying passcode.';
+            errEl.classList.remove('hidden');
+          }
+        });
+
+        // Reset Local Vault
+        document.getElementById('resetVaultBtn').addEventListener('click', () => {
+          openConfirm(
+            'Reset Local Vault?',
+            'This will permanently erase your local passcode and all locally stored workspaces, tasks, and notes in this browser. Export a JSON backup first if needed.',
+            async () => {
+              await dbClear('meta');
+              await dbClear('workspaces');
+              await dbClear('tasks');
+              await dbClear('messages');
+              workspaces = [];
+              allTasks = [];
+              allMessages = [];
+              activeWorkspaceId = '';
+              document.getElementById('unlockPasscodeForm').classList.add('hidden');
+              document.getElementById('setupPasscodeForm').classList.remove('hidden');
+              document.getElementById('setupPasscode').value = '';
+              document.getElementById('setupPasscodeConfirm').value = '';
+              toast('Local vault reset. Create a new passcode to begin.', 'info');
+            }
+          );
+        });
+
+        // Lock Portal
+        document.getElementById('lockPortalBtn').addEventListener('click', () => {
+          lockPortal();
+          toast('Portal locked.', 'info');
+        });
+
+        // Tab Navigation
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              b.className = b === btn
+                ? 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-indigo-500 text-white whitespace-nowrap transition'
+                : 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap transition';
+            });
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+          });
+        });
+
+        // Workspace Switcher & Creation
+        document.getElementById('workspaceSelect').addEventListener('change', (e) => {
+          activeWorkspaceId = e.target.value;
+          renderWorkspaceUI();
+          renderAllTabs();
+        });
+
+        document.getElementById('newWorkspaceBtn').addEventListener('click', () => {
+          document.getElementById('workspaceForm').reset();
+          document.getElementById('workspaceModal').classList.remove('hidden');
+        });
+        document.getElementById('closeWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
+        document.getElementById('cancelWorkspaceModalBtn').addEventListener('click', () => document.getElementById('workspaceModal').classList.add('hidden'));
+
+        document.getElementById('workspaceForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('wsNameInput').value.trim();
+          const clientEmail = document.getElementById('wsEmailInput').value.trim();
+          const driveUrl = document.getElementById('wsDriveInput').value.trim();
+          const newWs = {
+            id: 'ws_' + Date.now(),
+            name,
+            clientEmail,
+            driveUrl,
+            createdAt: new Date().toISOString()
+          };
+          await dbPut('workspaces', newWs);
+          activeWorkspaceId = newWs.id;
+          await reloadAllFromDB();
+          document.getElementById('workspaceModal').classList.add('hidden');
+          toast(`Workspace "${name}" created!`);
+        });
+
+        // Client Snapshot Modal
+        document.getElementById('openSnapshotBtn').addEventListener('click', openSnapshotModal);
+        document.getElementById('closeSnapshotModalBtn').addEventListener('click', () => document.getElementById('snapshotModal').classList.add('hidden'));
+        document.getElementById('closeSnapshotFooterBtn').addEventListener('click', () => document.getElementById('snapshotModal').classList.add('hidden'));
+
+        document.getElementById('copyEmailBtn').addEventListener('click', () => {
+          const subject = document.getElementById('snapshotEmailSubject').value;
+          const body = document.getElementById('snapshotEmailBody').value;
+          const fullText = `Subject: ${subject}\n\n${body}`;
+
+          const temp = document.createElement('textarea');
+          temp.value = fullText;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.select();
+          try {
+            document.execCommand('copy');
+            toast('Email update copied to clipboard!');
+          } catch (err) {
+            console.error(err);
+            toast('Could not copy automatically. Please select and copy the text.', 'error');
+          } finally {
+            temp.remove();
+          }
+        });
+
+        document.getElementById('mailtoEmailBtn').addEventListener('click', () => {
+          const ws = getActiveWorkspace();
+          const to = ws?.clientEmail || '';
+          const subject = encodeURIComponent(document.getElementById('snapshotEmailSubject').value);
+          const body = encodeURIComponent(document.getElementById('snapshotEmailBody').value);
+          window.location.href = `mailto:${encodeURIComponent(to)}?subject=${subject}&body=${body}`;
+        });
+
+        document.getElementById('printPdfBtn').addEventListener('click', populateAndPrintReport);
+
+        // Task Filters
+        document.getElementById('filterActiveBtn').addEventListener('click', () => {
+          showBinned = false;
+          document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+          document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+          renderTasks();
+        });
+        document.getElementById('filterBinBtn').addEventListener('click', () => {
+          showBinned = true;
+          document.getElementById('filterBinBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+          document.getElementById('filterActiveBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+          renderTasks();
+        });
+        document.getElementById('filterStatus').addEventListener('change', renderTasks);
+        document.getElementById('filterCadence').addEventListener('change', renderTasks);
+        document.getElementById('filterSearch').addEventListener('input', renderTasks);
+
+        // Task Modal
+        document.getElementById('openNewTaskBtn').addEventListener('click', () => openTaskModal(null));
+        document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+        document.getElementById('cancelTaskModalBtn').addEventListener('click', closeTaskModal);
+
+        document.getElementById('taskForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!activeWorkspaceId) return;
+          const id = document.getElementById('taskIdInput').value;
+          const stamp = new Date().toLocaleString('en-AU');
+
+          const existing = id ? allTasks.find(t => t.id === id) : null;
+          const taskObj = {
+            id: id || ('task_' + Date.now()),
+            workspaceId: activeWorkspaceId,
+            title: document.getElementById('taskTitleInput').value.trim(),
+            description: document.getElementById('taskDescInput').value.trim(),
+            dueDate: document.getElementById('taskDateInput').value,
+            timeSlot: document.getElementById('taskTimeSlotInput').value.trim(),
+            cadence: document.getElementById('taskCadenceInput').value,
+            status: document.getElementById('taskStatusInput').value,
+            driveUrl: document.getElementById('taskDriveInput').value.trim(),
+            isBinned: existing ? !!existing.isBinned : false,
+            auditLog: existing
+              ? [...(existing.auditLog || []), `${stamp}: Updated task (${document.getElementById('taskStatusInput').value}) — Management`]
+              : [`${stamp}: Created task — Management`]
+          };
+
+          await dbPut('tasks', taskObj);
+          await reloadAllFromDB();
+          closeTaskModal();
+          toast(existing ? 'Task updated!' : 'Task added!');
+        });
+
+        // Calendar Navigation
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+          calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+          renderCalendar();
+        });
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+          calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+          renderCalendar();
+        });
+
+        // Post Message
+        document.getElementById('messageForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!activeWorkspaceId) return;
+          const body = document.getElementById('msgBodyInput').value.trim();
+          const taskId = document.getElementById('msgTaskTag').value;
+          if (!body) return;
+
+          const msgObj = {
+            id: 'msg_' + Date.now(),
+            workspaceId: activeWorkspaceId,
+            body,
+            taskId,
+            author: 'Management',
+            createdAt: new Date().toISOString()
+          };
+          await dbPut('messages', msgObj);
+          allMessages.push(msgObj);
+          renderMessages();
+          document.getElementById('msgBodyInput').value = '';
+          document.getElementById('msgTaskTag').value = '';
+          toast('Note posted.');
+        });
+
+        // Settings Form
+        document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const ws = getActiveWorkspace();
+          if (!ws) return;
+          ws.name = document.getElementById('setWsName').value.trim();
+          ws.clientEmail = document.getElementById('setWsEmail').value.trim();
+          ws.driveUrl = document.getElementById('setWsDrive').value.trim();
+          await dbPut('workspaces', ws);
+          await reloadAllFromDB();
+          toast('Workspace settings saved!');
+        });
+
+        // Delete Client Workspace
+        document.getElementById('deleteWorkspaceBtn').addEventListener('click', () => {
+          const ws = getActiveWorkspace();
+          if (!ws) return;
+          openConfirm(
+            `Delete "${ws.name}"?`,
+            'This will permanently remove this client workspace along with all of its tasks and notes.',
+            async () => {
+              const wsId = ws.id;
+              await dbDelete('workspaces', wsId);
+              for (const t of allTasks.filter(x => x.workspaceId === wsId)) {
+                await dbDelete('tasks', t.id);
+              }
+              for (const m of allMessages.filter(x => x.workspaceId === wsId)) {
+                await dbDelete('messages', m.id);
+              }
+              activeWorkspaceId = '';
+              await reloadAllFromDB();
+              toast(`Deleted workspace "${ws.name}".`, 'info');
+            }
+          );
+        });
+
+        // Export Full Vault JSON
+        document.getElementById('exportVaultBtn').addEventListener('click', async () => {
+          const payload = {
+            app: 'Geelong Smart Admin — Portal',
+            exportedAt: new Date().toISOString(),
+            workspaces: await dbGetAll('workspaces'),
+            tasks: await dbGetAll('tasks'),
+            messages: await dbGetAll('messages')
+          };
+          const filename = `gsa-portal-vault-${todayISO()}.json`;
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          toast(`Exported ${filename}`);
+        });
+
+        // Import Full Vault JSON
+        const importInput = document.getElementById('importVaultInput');
+        document.getElementById('importVaultBtn').addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              const parsed = JSON.parse(evt.target.result);
+              if (!Array.isArray(parsed.workspaces) || !Array.isArray(parsed.tasks)) {
+                toast('Invalid vault JSON file.', 'error');
+                return;
+              }
+              openConfirm(
+                'Restore Vault Backup?',
+                `Replace your current local workspaces (${workspaces.length}) with ${parsed.workspaces.length} workspace(s) and ${parsed.tasks.length} task(s) from "${file.name}"?`,
+                async () => {
+                  await dbClear('workspaces');
+                  await dbClear('tasks');
+                  await dbClear('messages');
+                  for (const w of parsed.workspaces) await dbPut('workspaces', w);
+                  for (const t of parsed.tasks) await dbPut('tasks', t);
+                  if (Array.isArray(parsed.messages)) {
+                    for (const m of parsed.messages) await dbPut('messages', m);
+                  }
+                  activeWorkspaceId = '';
+                  await reloadAllFromDB();
+                  toast('Vault backup restored!');
+                }
+              );
+            } catch (err) {
+              console.error(err);
+              toast('Could not parse JSON file.', 'error');
+            } finally {
+              importInput.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // Change Management Passcode
+        document.getElementById('changePasscodeForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const curPass = document.getElementById('currentPassInput').value;
+          const newPass = document.getElementById('newPassInput').value;
+          const confirmNew = document.getElementById('confirmNewPassInput').value;
+
+          if (newPass.length < 6) {
+            toast('New passcode must be at least 6 characters.', 'error');
+            return;
+          }
+          if (newPass !== confirmNew) {
+            toast('New passcodes do not match.', 'error');
+            return;
+          }
+
+          const config = await dbGet('meta', 'auth_config');
+          if (!config) {
+            toast('Passcode configuration not found.', 'error');
+            return;
+          }
+          const curHash = await derivePasscodeHash(curPass, config.salt);
+          if (curHash !== config.hash) {
+            toast('Current passcode is incorrect.', 'error');
+            return;
+          }
+
+          const newSalt = generateSaltHex();
+          const newHash = await derivePasscodeHash(newPass, newSalt);
+          await dbPut('meta', { key: 'auth_config', salt: newSalt, hash: newHash, updatedAt: new Date().toISOString() });
+          document.getElementById('changePasscodeForm').reset();
+          toast('Management passcode updated!');
+        });
+
+        // Confirm Modal Buttons
+        document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+        document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+          if (typeof confirmCallback === 'function') await confirmCallback();
+          closeConfirm();
+        });
+      }
+
+      // =========================================
+      // 9. BOOTSTRAP
+      // =========================================
+      async function init() {
+        try {
+          db = await openDatabase();
+          bindEvents();
+
+          const authConfig = await dbGet('meta', 'auth_config');
+          if (authConfig && authConfig.hash && authConfig.salt) {
+            document.getElementById('unlockPasscodeForm').classList.remove('hidden');
+          } else {
+            document.getElementById('setupPasscodeForm').classList.remove('hidden');
+          }
+        } catch (err) {
+          console.error('Init error:', err);
+          toast('IndexedDB is unavailable in this browser mode.', 'error');
         }
-        savePreviewData();
-        renderAllTabs();
-        closeTaskModal();
-        return;
       }
 
-      if (!currentUser) return;
-      try {
-        if (id) {
-          const existing = allTasks.find(t => t.id === id);
-          payload.auditLog = [...(existing?.auditLog || []), `${stamp}: Updated task (${payload.status}) — ${getRoleLabel()}`];
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_tasks', id), payload);
-          toast('Task updated!');
-        } else {
-          payload.auditLog = [`${stamp}: Created task — ${getRoleLabel()}`];
-          await addDoc(tasksCol(), payload);
-          toast('Task added!');
-        }
-        closeTaskModal();
-      } catch (err) {
-        console.error(err);
-        toast('Failed to save task.', 'error');
-      }
-    });
-
-    // Calendar navigation
-    document.getElementById('prevMonthBtn').addEventListener('click', () => {
-      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
-      renderCalendar();
-    });
-    document.getElementById('nextMonthBtn').addEventListener('click', () => {
-      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
-      renderCalendar();
-    });
-
-    // Post Message
-    document.getElementById('messageForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!activeWorkspaceId) return;
-      const body = document.getElementById('msgBodyInput').value.trim();
-      const taskId = document.getElementById('msgTaskTag').value;
-      if (!body) return;
-      const msgPayload = {
-        workspaceId: activeWorkspaceId,
-        body,
-        taskId,
-        author: getRoleLabel(),
-        createdAt: new Date().toISOString()
-      };
-      if (isPreviewMode) {
-        allMessages.push({ id: 'msg_' + Date.now(), ...msgPayload });
-        savePreviewData();
-        renderMessages();
-        document.getElementById('msgBodyInput').value = '';
-        document.getElementById('msgTaskTag').value = '';
-        toast('Message posted.');
-        return;
-      }
-      if (!currentUser) return;
-      try {
-        await addDoc(msgsCol(), msgPayload);
-        document.getElementById('msgBodyInput').value = '';
-        document.getElementById('msgTaskTag').value = '';
-        toast('Message posted.');
-      } catch (err) {
-        console.error(err);
-        toast('Could not post message.', 'error');
-      }
-    });
-
-    // Settings Form
-    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!activeWorkspaceId) return;
-      const updates = {
-        name: document.getElementById('setWsName').value.trim(),
-        clientEmail: document.getElementById('setWsEmail').value.trim(),
-        driveUrl: document.getElementById('setWsDrive').value.trim()
-      };
-      if (isPreviewMode) {
-        const ws = getActiveWorkspace();
-        if (ws) Object.assign(ws, updates);
-        savePreviewData();
-        renderWorkspaceUI();
-        toast('Workspace settings saved!');
-        return;
-      }
-      if (!currentUser) return;
-      try {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'gsa_portal_workspaces', activeWorkspaceId), updates);
-        toast('Workspace settings saved!');
-      } catch (err) {
-        console.error(err);
-        toast('Could not save settings.', 'error');
-      }
-    });
-
-    // Confirm modal buttons
-    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
-    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
-      if (typeof confirmCallback === 'function') await confirmCallback();
-      closeConfirm();
-    });
-
-    // Auto-check existing session
-    if (auth) {
-      onAuthStateChanged(auth, (user) => {
-        if (user && !currentUser && !isPreviewMode) {
-          enterPortal(user, false);
-        }
-      });
-    }
+      init();
+    })();
   </script>
 </body>
 </html>
